@@ -1,3 +1,7 @@
 import {
   "gaato/wavelet",
 }
+
+import {
+  "moonbitlang/core/cmp",
+} for "test"

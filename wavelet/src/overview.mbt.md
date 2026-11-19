@@ -5,8 +5,7 @@ conventions: Daubechies, symlets, coiflets, biorthogonal and discrete Meyer
 wavelets; DWT, multilevel, stationary and N-dimensional transforms,
 multiresolution analysis, wavelet packets and thresholding.
 
-> **Status**: pre-release; not on mooncakes.io yet. The public types are in
-> place; the transforms have no bodies yet and stop with `...` when called.
+> **Status**: pre-release; not on mooncakes.io yet.
 
 ## Install
 
@@ -17,6 +16,23 @@ moon add gaato/wavelet
 ```
 
 ## Example
+
+A multilevel decomposition lists the coarsest approximation first, then
+the details from coarsest to finest; `waverec` gives the signal back.
+
+```mbt check
+///|
+test "decompose and rebuild" {
+  let x = FixedArray::makei(37, i => (i * i % 11).to_double())
+  let db2 = @wavelet.Wavelet::named("db2")
+  let d = @wavelet.wavedec(x[:], db2, level=2)
+  debug_inspect(d.details.map(b => b.length()), content="[11, 20]")
+  let y = @wavelet.waverec(d, db2)
+  for i in 0..<37 {
+    assert_true((y[i] - x[i]).abs() < 1.0e-12)
+  }
+}
+```
 
 N-dimensional data is a `Grid`: a shape and row-major values, checked when
 it is built.

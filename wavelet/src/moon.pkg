@@ -1,3 +1,8 @@
 import {
   "gaato/wavelet/internal/filters",
 }
+
+import {
+  "moonbitlang/core/cmp",
+  "moonbitlang/core/debug",
+} for "test"

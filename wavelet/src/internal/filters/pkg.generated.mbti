@@ -2,25 +2,19 @@
 package "gaato/wavelet/internal/filters"
 
 // Values
-pub fn biorthogonal(Int32, Int32) -> Filters?
+pub fn biorthogonal(Int32, Int32) -> (FixedArray[Double], FixedArray[Double])?
 
-pub fn coiflet(Int32) -> Filters?
+pub fn coiflet(Int32) -> FixedArray[Double]?
 
-pub fn daubechies(Int32) -> Filters?
+pub fn daubechies(Int32) -> FixedArray[Double]?
 
-pub fn discrete_meyer() -> Filters
+pub fn discrete_meyer() -> FixedArray[Double]
 
-pub fn symlet(Int32) -> Filters?
+pub fn symlet(Int32) -> FixedArray[Double]?
 
 // Errors
 
 // Types and methods
-pub struct Filters {
-  dec_lo : FixedArray[Double]
-  dec_hi : FixedArray[Double]
-  rec_lo : FixedArray[Double]
-  rec_hi : FixedArray[Double]
-}
 
 // Type aliases
 

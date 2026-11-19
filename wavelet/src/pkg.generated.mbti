@@ -18,13 +18,13 @@ pub fn idwt(ArrayView[Double]?, ArrayView[Double]?, Wavelet, mode? : Mode) -> Fi
 
 pub fn idwtn(ArrayView[Subband], Wavelet, mode? : Mode, axes? : ArrayView[Int32]) -> Grid raise WaveletError
 
-pub fn imra(ArrayView[FixedArray[Double]]) -> FixedArray[Double]
+pub fn imra(ArrayView[FixedArray[Double]]) -> FixedArray[Double] raise WaveletError
 
 pub fn iswt(ArrayView[SwtLevel], Wavelet, norm? : Bool) -> FixedArray[Double] raise WaveletError
 
 pub fn mra(ArrayView[Double], Wavelet, level? : Int32, transform? : MraTransform, mode? : Mode) -> Array[FixedArray[Double]] raise WaveletError
 
-pub fn swt(ArrayView[Double], Wavelet, level? : Int32, start_level? : Int32, trim_approx? : Bool, norm? : Bool) -> Array[SwtLevel] raise WaveletError
+pub fn swt(ArrayView[Double], Wavelet, level? : Int32, start_level? : Int32, norm? : Bool) -> Array[SwtLevel] raise WaveletError
 
 pub fn threshold(ArrayView[Double], Double, Thresholding, substitute? : Double) -> FixedArray[Double]
 
@@ -154,7 +154,7 @@ pub fn Wavelet::from_filters(dec_lo~ : ArrayView[Double], dec_hi~ : ArrayView[Do
 pub fn Wavelet::named(String) -> Self raise WaveletError
 pub fn Wavelet::new(Family) -> Self raise WaveletError
 pub fn Wavelet::orthogonal(ArrayView[Double]) -> Self raise WaveletError
-pub fn Wavelet::wavefun(Self, level? : Int32, reconstruction? : Bool) -> (FixedArray[Double], FixedArray[Double], FixedArray[Double])
+pub fn Wavelet::wavefun(Self, level? : Int32, reconstruction? : Bool) -> (FixedArray[Double], FixedArray[Double], FixedArray[Double]) raise WaveletError
 
 // Type aliases
 

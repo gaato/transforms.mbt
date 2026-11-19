@@ -9,7 +9,7 @@ pub(all) suberror WaveletError {
   UnknownWavelet(String)
   /// A decomposition level outside 0 ..= max.
   InvalidLevel(level~ : Int32, max~ : Int32)
-  /// A signal or filter length the transform cannot take.
+  /// A signal or coefficient length the transform cannot take.
   InvalidLength(Int32)
   /// An argument outside its domain; `name` is the argument's name in the
   /// function's signature.
@@ -46,7 +46,10 @@ pub(all) enum Family {
 }
 
 ///|
-/// How symmetric a wavelet's filters are, as PyWavelets reports it.
+/// How symmetric a wavelet's filters are, as PyWavelets reports it. For
+/// filters given by the caller, `Symmetric` when both low-pass filters,
+/// without their leading and trailing zeros, read the same reversed, and
+/// `Asymmetric` otherwise.
 #derive(Eq, Debug)
 pub(all) enum Symmetry {
   Asymmetric
@@ -55,8 +58,9 @@ pub(all) enum Symmetry {
 }
 
 ///|
-/// A discrete wavelet: its four filters and their properties, as
-/// `pywt.Wavelet`.
+/// A discrete wavelet: its four filters, all of one even length, and their
+/// properties, as `pywt.Wavelet`. The filters are the wavelet's own copies;
+/// changing one changes what the transforms do with it.
 pub struct Wavelet {
   name : String
   family : Family
@@ -72,23 +76,122 @@ pub struct Wavelet {
 }
 
 ///|
-/// The wavelet of a family and order.
+/// The wavelet of a family and order. `Custom` has no filters of its own:
+/// those wavelets come from `Wavelet::from_filters` and
+/// `Wavelet::orthogonal`.
 pub fn Wavelet::new(family : Family) -> Wavelet raise WaveletError {
-  ignore(family)
-  ...
+  match family {
+    Haar => {
+      let h = @filters.daubechies(1).unwrap()
+      from_scaling("haar", Haar, h, Asymmetric, Some(1), Some(0))
+    }
+    Daubechies(n) =>
+      match @filters.daubechies(n) {
+        Some(h) =>
+          from_scaling("db\{n}", family, h, Asymmetric, Some(n), Some(0))
+        None => raise UnknownWavelet("db\{n}")
+      }
+    Symlet(n) =>
+      match @filters.symlet(n) {
+        Some(h) =>
+          from_scaling("sym\{n}", family, h, NearSymmetric, Some(n), Some(0))
+        None => raise UnknownWavelet("sym\{n}")
+      }
+    Coiflet(n) =>
+      match @filters.coiflet(n) {
+        Some(h) =>
+          from_scaling(
+            "coif\{n}",
+            family,
+            h,
+            NearSymmetric,
+            Some(2 * n),
+            Some(2 * n - 1),
+          )
+        None => raise UnknownWavelet("coif\{n}")
+      }
+    Biorthogonal(nr, nd) =>
+      match @filters.biorthogonal(nr, nd) {
+        Some((rec_lo, dec_lo)) =>
+          from_pair("bior\{nr}.\{nd}", family, rec_lo, dec_lo, nr, nd)
+        None => raise UnknownWavelet("bior\{nr}.\{nd}")
+      }
+    ReverseBiorthogonal(nr, nd) =>
+      match @filters.biorthogonal(nr, nd) {
+        // PyWavelets swaps bior's pairs and reverses all four filters.
+        Some((rec_lo, dec_lo)) =>
+          from_pair(
+            "rbio\{nr}.\{nd}",
+            family,
+            reversed(dec_lo),
+            reversed(rec_lo),
+            nr,
+            nd,
+          )
+        None => raise UnknownWavelet("rbio\{nr}.\{nd}")
+      }
+    DiscreteMeyer =>
+      from_scaling(
+        "dmey",
+        DiscreteMeyer,
+        @filters.discrete_meyer(),
+        Symmetric,
+        None,
+        None,
+      )
+    Custom =>
+      raise InvalidParameter(
+        name="family",
+        reason="a custom wavelet comes from Wavelet::from_filters or Wavelet::orthogonal",
+      )
+  }
 }
 
 ///|
-/// By PyWavelets' name: "haar", "db4", "sym8", "coif3", "bior4.4",
-/// "rbio2.2", "dmey".
+/// By PyWavelets' name, in any case: "haar", "db4", "sym8", "coif3",
+/// "bior4.4", "rbio2.2", "dmey".
 pub fn Wavelet::named(name : String) -> Wavelet raise WaveletError {
-  ignore(name)
-  ...
+  let chars : Array[Char] = []
+  let builder = StringBuilder()
+  for c in name {
+    let c = if c >= 'A' && c <= 'Z' {
+      (c.to_int() + 32).unsafe_to_char()
+    } else {
+      c
+    }
+    chars.push(c)
+    builder.write_char(c)
+  }
+  let lower = builder.to_string()
+  let family = if lower == "haar" {
+    Some(Haar)
+  } else if lower == "dmey" {
+    Some(DiscreteMeyer)
+  } else if lower.has_prefix("db") {
+    order(chars, 2).map(n => Daubechies(n))
+  } else if lower.has_prefix("sym") {
+    order(chars, 3).map(n => Symlet(n))
+  } else if lower.has_prefix("coif") {
+    order(chars, 4).map(n => Coiflet(n))
+  } else if lower.has_prefix("bior") {
+    pair(chars, 4).map(p => Biorthogonal(p.0, p.1))
+  } else if lower.has_prefix("rbio") {
+    pair(chars, 4).map(p => ReverseBiorthogonal(p.0, p.1))
+  } else {
+    None
+  }
+  match family {
+    Some(f) => Wavelet::new(f) catch { _ => raise UnknownWavelet(name) }
+    None => raise UnknownWavelet(name)
+  }
 }
 
 ///|
-/// A wavelet from four filters; checks perfect reconstruction and
-/// reports orthogonality.
+/// A wavelet from four filters of one length (an odd length is padded with
+/// a trailing zero, as PyWavelets does). Checks that they reconstruct
+/// perfectly in PyWavelets' alignment, to 1e-8 relative to the size of the
+/// filters, and reports the wavelet orthogonal when each reconstruction
+/// filter is its decomposition filter reversed, to the same tolerance.
 pub fn Wavelet::from_filters(
   dec_lo~ : ArrayView[Double],
   dec_hi~ : ArrayView[Double],
@@ -96,360 +199,336 @@ pub fn Wavelet::from_filters(
   rec_hi~ : ArrayView[Double],
   name~ : String = "custom",
 ) -> Wavelet raise WaveletError {
-  ignore((dec_lo, dec_hi, rec_lo, rec_hi, name))
-  ...
+  let n = dec_lo.length()
+  guard n >= 1 else { raise InvalidLength(n) }
+  for f in [dec_hi, rec_lo, rec_hi] {
+    guard f.length() == n else {
+      raise ShapeMismatch(expected=n, got=f.length())
+    }
+  }
+  let size = n + n % 2
+  let padded = (f : ArrayView[Double]) => {
+    FixedArray::makei(size, i => if i < n { f[i] } else { 0.0 })
+  }
+  let dec_lo = padded(dec_lo)
+  let dec_hi = padded(dec_hi)
+  let rec_lo = padded(rec_lo)
+  let rec_hi = padded(rec_hi)
+  guard reconstructs(dec_lo, dec_hi, rec_lo, rec_hi) else {
+    raise InvalidParameter(
+      name="rec_lo",
+      reason="the four filters do not reconstruct perfectly",
+    )
+  }
+  let orthogonal = mirrors(rec_lo, dec_lo) && mirrors(rec_hi, dec_hi)
+  {
+    name,
+    family: Custom,
+    dec_lo,
+    dec_hi,
+    rec_lo,
+    rec_hi,
+    orthogonal,
+    biorthogonal: true,
+    symmetry: symmetry_of(dec_lo, rec_lo),
+    vanishing_moments_psi: None,
+    vanishing_moments_phi: None,
+  }
 }
 
 ///|
-/// The orthogonal wavelet whose scaling filter is `rec_lo`, the other three
-/// filters following by the quadrature-mirror relations
-/// (`pywt.orthogonal_filter_bank`).
+/// The orthogonal wavelet whose scaling filter is `rec_lo` scaled to sum
+/// √2, the other three filters following by the quadrature-mirror
+/// relations (`pywt.orthogonal_filter_bank`). The length must be even and
+/// the scaled filter orthonormal to its even shifts, to 1e-8.
 pub fn Wavelet::orthogonal(
   rec_lo : ArrayView[Double],
 ) -> Wavelet raise WaveletError {
-  ignore(rec_lo)
-  ...
+  let n = rec_lo.length()
+  guard n >= 2 && n % 2 == 0 else { raise InvalidLength(n) }
+  let mut total = 0.0
+  for x in rec_lo {
+    total = total + x
+  }
+  guard total != 0.0 && total - total == 0.0 else {
+    raise InvalidParameter(
+      name="rec_lo",
+      reason="does not have a finite, nonzero sum",
+    )
+  }
+  let h = FixedArray::makei(n, i => sqrt2 * rec_lo[i] / total)
+  for m in 0..<(n / 2) {
+    let mut s = 0.0
+    for k in 0..<(n - 2 * m) {
+      s = s + h[k] * h[k + 2 * m]
+    }
+    let want = if m == 0 { 1.0 } else { 0.0 }
+    guard (s - want).abs() <= 1.0e-8 else {
+      raise InvalidParameter(
+        name="rec_lo",
+        reason="not orthonormal to its even shifts",
+      )
+    }
+  }
+  let w = from_scaling("custom", Custom, h, Asymmetric, None, None)
+  { ..w, symmetry: symmetry_of(w.dec_lo, w.rec_lo), }
 }
 
 ///|
 /// Approximations of the scaling function φ and wavelet ψ by the cascade
-/// algorithm at `level` (2^level points per unit), with their grid. For a
-/// biorthogonal wavelet the decomposition and reconstruction pairs differ;
-/// `reconstruction` picks which.
+/// algorithm at `level` (2^level points per unit, 1 ..= 20), with their
+/// grid, as `pywt.Wavelet.wavefun`. For a biorthogonal wavelet the
+/// decomposition and reconstruction pairs differ; `reconstruction` picks
+/// which, and is ignored for an orthogonal one.
 pub fn Wavelet::wavefun(
   self : Wavelet,
   level~ : Int32 = 8,
   reconstruction~ : Bool = false,
-) -> (FixedArray[Double], FixedArray[Double], FixedArray[Double]) {
-  ignore((self, level, reconstruction))
-  ...
-}
-
-///|
-/// How a signal is extended past its ends. Names describe the result and
-/// are the same in every module of this repository; PyWavelets' and
-/// numpy.pad's names are given where they differ.
-#non_exhaustive
-#derive(Eq, Debug)
-pub(all) enum Mode {
-  /// … 0 0 | x0 x1 … xn-1 | 0 0 … (pywt "zero")
-  Zero
-  /// … x0 x0 | x0 … xn-1 | xn-1 xn-1 … (pywt "constant", numpy "edge")
-  Edge
-  /// … x1 x0 | x0 x1 … (half-sample, pywt and numpy "symmetric")
-  Symmetric
-  /// … x2 x1 | x0 x1 … (whole-sample, pywt and numpy "reflect")
-  Reflect
-  /// … xn-2 xn-1 | x0 x1 … (pywt "periodic", numpy "wrap")
-  Periodic
-  /// Linear extrapolation from the first and last two values (pywt "smooth").
-  Smooth
-  /// … -x1 -x0 | x0 x1 … (pywt "antisymmetric")
-  Antisymmetric
-  /// … 2x0-x2 2x0-x1 | x0 x1 … (pywt "antireflect")
-  Antireflect
-  /// Periodic, and coefficients cut to ⌈n/2⌉ so the transform is
-  /// orthogonal for orthogonal wavelets (pywt "periodization").
-  Periodization
-}
-
-///|
-/// One level of the DWT: approximation and detail coefficients, each of
-/// `dwt_coeff_len` values.
-pub fn dwt(
-  x : ArrayView[Double],
-  wavelet : Wavelet,
-  mode~ : Mode = Symmetric,
-) -> (FixedArray[Double], FixedArray[Double]) raise WaveletError {
-  ignore((x, wavelet, mode))
-  ...
-}
-
-///|
-/// The inverse of one level. Either part may be missing, standing for
-/// zeros.
-pub fn idwt(
-  approx : ArrayView[Double]?,
-  detail : ArrayView[Double]?,
-  wavelet : Wavelet,
-  mode~ : Mode = Symmetric,
-) -> FixedArray[Double] raise WaveletError {
-  ignore((approx, detail, wavelet, mode))
-  ...
-}
-
-///|
-/// A multilevel decomposition in PyWavelets' order: the coarsest
-/// approximation, then details from coarsest to finest. Callers may build
-/// one (to threshold or replace bands before `waverec`); whether the band
-/// lengths fit depends on the wavelet and mode, so `waverec` checks them.
-pub(all) struct Decomposition {
-  approx : FixedArray[Double]
-  details : Array[FixedArray[Double]]
-  /// Length of the signal, for reconstruction to the same length.
-  signal_len : Int32
-}
-
-///|
-/// The decomposition to `level` (the maximum useful level when omitted).
-pub fn wavedec(
-  x : ArrayView[Double],
-  wavelet : Wavelet,
-  mode~ : Mode = Symmetric,
-  level? : Int32,
-) -> Decomposition raise WaveletError {
-  ignore((x, wavelet, mode, level))
-  ...
-}
-
-///|
-/// The signal a decomposition came from (`pywt.waverec`), cut to its
-/// original length.
-pub fn waverec(
-  decomposition : Decomposition,
-  wavelet : Wavelet,
-  mode~ : Mode = Symmetric,
-) -> FixedArray[Double] raise WaveletError {
-  ignore((decomposition, wavelet, mode))
-  ...
-}
-
-///|
-/// The deepest level at which the filter still fits the coefficients
-/// (`pywt.dwt_max_level`).
-pub fn dwt_max_level(signal_len : Int32, filter_len : Int32) -> Int32 {
-  ignore((signal_len, filter_len))
-  ...
-}
-
-///|
-/// Coefficients per band after one level (`pywt.dwt_coeff_len`).
-pub fn dwt_coeff_len(
-  signal_len : Int32,
-  filter_len : Int32,
-  mode : Mode,
-) -> Int32 {
-  ignore((signal_len, filter_len, mode))
-  ...
-}
-
-///|
-/// Which filter produced a band: the low-pass approximation or the
-/// high-pass detail.
-#derive(Eq, Debug)
-pub(all) enum Part {
-  Approx
-  Detail
-}
-
-///|
-/// The contribution of one band of coefficients, `level` levels up, to the
-/// signal (`pywt.upcoef`); `take` keeps that many central values.
-pub fn upcoef(
-  part : Part,
-  coefficients : ArrayView[Double],
-  wavelet : Wavelet,
-  level~ : Int32 = 1,
-  take? : Int32,
-) -> FixedArray[Double] raise WaveletError {
-  ignore((part, coefficients, wavelet, level, take))
-  ...
-}
-
-///|
-/// One level of the stationary (undecimated) transform. Callers may build
-/// one; `iswt` checks that the lengths agree.
-pub(all) struct SwtLevel {
-  approx : FixedArray[Double]
-  detail : FixedArray[Double]
-}
-
-///|
-/// The stationary wavelet transform, coarsest level first (`pywt.swt`).
-/// The signal length must be a multiple of 2^level. With `norm`, the
-/// filters are scaled so the transform is a tight frame and energy splits
-/// across bands; `trim_approx` keeps only the coarsest approximation.
-pub fn swt(
-  x : ArrayView[Double],
-  wavelet : Wavelet,
-  level? : Int32,
-  start_level~ : Int32 = 0,
-  trim_approx~ : Bool = false,
-  norm~ : Bool = false,
-) -> Array[SwtLevel] raise WaveletError {
-  ignore((x, wavelet, level, start_level, trim_approx, norm))
-  ...
-}
-
-///|
-/// The inverse of `swt` (`pywt.iswt`), with the same `norm`.
-pub fn iswt(
-  levels : ArrayView[SwtLevel],
-  wavelet : Wavelet,
-  norm~ : Bool = false,
-) -> FixedArray[Double] raise WaveletError {
-  ignore((levels, wavelet, norm))
-  ...
-}
-
-///|
-/// Which transform a multiresolution analysis rests on: the stationary
-/// one (shift-invariant) or the decimated one.
-#derive(Eq, Debug)
-pub(all) enum MraTransform {
-  Swt
-  Dwt
-}
-
-///|
-/// The multiresolution analysis: components, coarsest approximation first,
-/// that add up to the signal (`pywt.mra`).
-pub fn mra(
-  x : ArrayView[Double],
-  wavelet : Wavelet,
-  level? : Int32,
-  transform~ : MraTransform = Swt,
-  mode~ : Mode = Periodization,
-) -> Array[FixedArray[Double]] raise WaveletError {
-  ignore((x, wavelet, level, transform, mode))
-  ...
-}
-
-///|
-/// The sum of the components.
-pub fn imra(components : ArrayView[FixedArray[Double]]) -> FixedArray[Double] {
-  ignore(components)
-  ...
-}
-
-///|
-/// A row-major N-dimensional array, with the field names of `gaato/fft`'s
-/// `Grid` (this module does not depend on that one). Built with
-/// `Grid::new`, so its data always fills its shape.
-#derive(Eq, Debug)
-pub struct Grid {
-  shape : FixedArray[Int32]
-  data : FixedArray[Double]
-}
-
-///|
-/// Copies `data` into a grid of `shape`: at least one dimension, each at
-/// least 1, and exactly one value per cell.
-pub fn Grid::new(
-  shape : ArrayView[Int32],
-  data : ArrayView[Double],
-) -> Grid raise WaveletError {
-  guard shape.length() >= 1 else {
-    raise InvalidParameter(name="shape", reason="no dimensions")
+) -> (FixedArray[Double], FixedArray[Double], FixedArray[Double]) raise WaveletError {
+  guard level >= 1 && level <= 20 else {
+    raise InvalidParameter(name="level", reason="outside 1 ..= 20")
   }
-  let mut cells = 1
-  for i, d in shape {
-    guard d >= 1 else { raise InvalidDimension(axis=i, size=d) }
-    cells = cells * d
+  // √2^level, exactly as the nearest double: a power of two, times √2 for
+  // an odd level.
+  let mut n = 1.0
+  for _ in 0..<(level / 2) {
+    n = n * 2.0
   }
-  guard data.length() == cells else {
-    raise ShapeMismatch(expected=cells, got=data.length())
+  if level % 2 == 1 {
+    n = n * sqrt2
   }
+  let p = (1 << level).to_double()
+  let f = self.dec_lo.length()
+  let (lo, hi, sign, extra) = if self.orthogonal {
+    (self.rec_lo, self.rec_hi, 1.0, 1)
+  } else {
+    let sign = match self.vanishing_moments_psi {
+      Some(v) if v % 4 != 1 => -1.0
+      _ => 1.0
+    }
+    if reconstruction {
+      (self.rec_lo, self.rec_hi, sign, 0)
+    } else {
+      (reversed(self.dec_lo), reversed(self.dec_hi), sign, 0)
+    }
+  }
+  let mut keep = 1
+  for _ in 0..<level {
+    keep = 2 * keep + f - 2
+  }
+  let mut length = (f - 1) * (1 << level) + extra
+  if length - keep - 2 < 0 {
+    length = keep + 2
+  }
+  let shape = (c : FixedArray[Double]) => {
+    let out = FixedArray::make(length, 0.0)
+    let left = (c.length() - keep) / 2
+    for i in 0..<keep {
+      out[1 + i] = c[left + i]
+    }
+    out
+  }
+  let phi = shape(cascade([n], lo, lo, level))
+  let psi = shape(cascade([sign * n], hi, lo, level))
+  let x = FixedArray::makei(length, i => i.to_double() / p)
+  (phi, psi, x)
+}
+
+///|
+let sqrt2 : Double = 1.4142135623730951
+
+///|
+fn from_scaling(
+  name : String,
+  family : Family,
+  h : FixedArray[Double],
+  symmetry : Symmetry,
+  psi : Int32?,
+  phi : Int32?,
+) -> Wavelet {
+  let f = h.length()
   {
-    shape: FixedArray::from_iter(shape.iter()),
-    data: FixedArray::from_iter(data.iter()),
+    name,
+    family,
+    dec_lo: FixedArray::makei(f, i => h[f - 1 - i]),
+    dec_hi: FixedArray::makei(f, i => {
+      if (f - 1 - i) % 2 == 1 {
+        -h[i]
+      } else {
+        h[i]
+      }
+    }),
+    rec_lo: h,
+    rec_hi: FixedArray::makei(f, i => {
+      if i % 2 == 1 {
+        -h[f - 1 - i]
+      } else {
+        h[f - 1 - i]
+      }
+    }),
+    orthogonal: true,
+    biorthogonal: true,
+    symmetry,
+    vanishing_moments_psi: psi,
+    vanishing_moments_phi: phi,
   }
 }
 
 ///|
-/// One subband of an N-D level: which filter ran along each transformed
-/// axis (PyWavelets' key "ad" is [Approx, Detail]) and its coefficients.
-/// Callers may build one; `idwtn` checks that the subbands fit together.
-pub(all) struct Subband {
-  key : FixedArray[Part]
-  coefficients : Grid
+fn from_pair(
+  name : String,
+  family : Family,
+  rec_lo : FixedArray[Double],
+  dec_lo : FixedArray[Double],
+  nr : Int32,
+  nd : Int32,
+) -> Wavelet {
+  let f = rec_lo.length()
+  {
+    name,
+    family,
+    dec_lo,
+    dec_hi: FixedArray::makei(f, i => {
+      if (f - 1 - i) % 2 == 1 {
+        -rec_lo[i]
+      } else {
+        rec_lo[i]
+      }
+    }),
+    rec_lo,
+    rec_hi: FixedArray::makei(f, i => {
+      if i % 2 == 1 {
+        -dec_lo[i]
+      } else {
+        dec_lo[i]
+      }
+    }),
+    orthogonal: false,
+    biorthogonal: true,
+    symmetry: Symmetric,
+    vanishing_moments_psi: Some(nr),
+    vanishing_moments_phi: Some(nd),
+  }
 }
 
 ///|
-/// One level over `axes` (all when omitted): the 2^d subbands, the all-
-/// approximation band first (`pywt.dwtn`).
-pub fn dwtn(
-  x : Grid,
-  wavelet : Wavelet,
-  mode~ : Mode = Symmetric,
-  axes? : ArrayView[Int32],
-) -> Array[Subband] raise WaveletError {
-  ignore((x, wavelet, mode, axes))
-  ...
+fn reversed(f : FixedArray[Double]) -> FixedArray[Double] {
+  let n = f.length()
+  FixedArray::makei(n, i => f[n - 1 - i])
 }
 
 ///|
-/// The inverse of `dwtn` (`pywt.idwtn`).
-pub fn idwtn(
-  subbands : ArrayView[Subband],
-  wavelet : Wavelet,
-  mode~ : Mode = Symmetric,
-  axes? : ArrayView[Int32],
-) -> Grid raise WaveletError {
-  ignore((subbands, wavelet, mode, axes))
-  ...
+/// The order after a family's prefix: digits, no leading zero.
+fn order(chars : Array[Char], from : Int32) -> Int32? {
+  digits(chars, from, chars.length())
 }
 
 ///|
-/// A multilevel N-D decomposition: the coarsest approximation and, per
-/// level from coarsest to finest, the 2^d - 1 detail subbands. Callers may
-/// build one; `waverecn` checks that the subbands fit together.
-pub(all) struct NdDecomposition {
-  approx : Grid
-  details : Array[Array[Subband]]
-  signal_shape : FixedArray[Int32]
+/// "N.M" after a family's prefix.
+fn pair(chars : Array[Char], from : Int32) -> (Int32, Int32)? {
+  for i in from..<chars.length() {
+    if chars[i] == '.' {
+      match (digits(chars, from, i), digits(chars, i + 1, chars.length())) {
+        (Some(a), Some(b)) => return Some((a, b))
+        _ => return None
+      }
+    }
+  }
+  None
 }
 
 ///|
-/// The multilevel N-D decomposition to `level` (`pywt.wavedecn`), the
-/// maximum useful level when omitted.
-pub fn wavedecn(
-  x : Grid,
-  wavelet : Wavelet,
-  mode~ : Mode = Symmetric,
-  level? : Int32,
-  axes? : ArrayView[Int32],
-) -> NdDecomposition raise WaveletError {
-  ignore((x, wavelet, mode, level, axes))
-  ...
+fn digits(chars : Array[Char], from : Int32, to : Int32) -> Int32? {
+  guard to > from && to - from <= 3 else { return None }
+  guard chars[from] != '0' else { return None }
+  let mut v = 0
+  for i in from..<to {
+    let c = chars[i]
+    guard c >= '0' && c <= '9' else { return None }
+    v = v * 10 + (c.to_int() - '0'.to_int())
+  }
+  Some(v)
 }
 
 ///|
-/// The grid a decomposition came from (`pywt.waverecn`).
-pub fn waverecn(
-  decomposition : NdDecomposition,
-  wavelet : Wavelet,
-  mode~ : Mode = Symmetric,
-  axes? : ArrayView[Int32],
-) -> Grid raise WaveletError {
-  ignore((decomposition, wavelet, mode, axes))
-  ...
+fn l1(f : FixedArray[Double]) -> Double {
+  let mut s = 0.0
+  for x in f {
+    s = s + x.abs()
+  }
+  s
 }
 
 ///|
-/// How coefficients below a threshold are shrunk (`pywt.threshold`).
-#non_exhaustive
-#derive(Eq, Debug)
-pub(all) enum Thresholding {
-  Soft
-  Hard
-  Garrote
-  /// Keep values at or above the threshold, replace the rest.
-  Greater
-  /// Keep values at or below the threshold, replace the rest.
-  Less
+/// In PyWavelets' alignment (`dwt` keeps the odd outputs of the
+/// convolution, `idwt` upsamples to the even places and drops the first
+/// length - 2 outputs), the filters reconstruct when
+/// dec_lo * rec_lo + dec_hi * rec_hi = 2 δ[n - (length - 1)] and the same
+/// sum with the decomposition filters modulated by (-1)^n vanishes.
+fn reconstructs(
+  dec_lo : FixedArray[Double],
+  dec_hi : FixedArray[Double],
+  rec_lo : FixedArray[Double],
+  rec_hi : FixedArray[Double],
+) -> Bool {
+  let f = dec_lo.length()
+  let tolerance = 1.0e-8 * (l1(dec_lo) * l1(rec_lo) + l1(dec_hi) * l1(rec_hi))
+  for aliased in [false, true] {
+    for k in 0..<(2 * f - 1) {
+      let mut s = 0.0
+      for i in 0..<f {
+        let j = k - i
+        if j >= 0 && j < f {
+          let sign = if aliased && i % 2 == 1 { -1.0 } else { 1.0 }
+          s = s + sign * (dec_lo[i] * rec_lo[j] + dec_hi[i] * rec_hi[j])
+        }
+      }
+      let want = if !aliased && k == f - 1 { 2.0 } else { 0.0 }
+      if !((s - want).abs() <= tolerance) {
+        return false
+      }
+    }
+  }
+  true
 }
 
 ///|
-/// Thresholds `x` at `value`; replaced values become `substitute`. Choosing
-/// the threshold (VisuShrink, SURE, BayesShrink) needs a noise estimate and
-/// belongs to statistics.
-pub fn threshold(
-  x : ArrayView[Double],
-  value : Double,
-  mode : Thresholding,
-  substitute~ : Double = 0.0,
-) -> FixedArray[Double] {
-  ignore((x, value, mode, substitute))
-  ...
+fn mirrors(a : FixedArray[Double], b : FixedArray[Double]) -> Bool {
+  let f = a.length()
+  let tolerance = 1.0e-8 * l1(b)
+  for i in 0..<f {
+    if !((a[i] - b[f - 1 - i]).abs() <= tolerance) {
+      return false
+    }
+  }
+  true
+}
+
+///|
+fn symmetry_of(a : FixedArray[Double], b : FixedArray[Double]) -> Symmetry {
+  if palindrome(a) && palindrome(b) {
+    Symmetric
+  } else {
+    Asymmetric
+  }
+}
+
+///|
+fn palindrome(f : FixedArray[Double]) -> Bool {
+  let mut lo = 0
+  let mut hi = f.length() - 1
+  while lo <= hi && f[lo] == 0.0 {
+    lo = lo + 1
+  }
+  while hi >= lo && f[hi] == 0.0 {
+    hi = hi - 1
+  }
+  while lo < hi {
+    if f[lo] != f[hi] {
+      return false
+    }
+    lo = lo + 1
+    hi = hi - 1
+  }
+  true
 }

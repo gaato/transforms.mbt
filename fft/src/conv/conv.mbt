@@ -177,10 +177,14 @@ fn reversed_conjugate(b : ArrayView[Double]) -> FixedArray[Double] {
 }
 
 ///|
-fn check_complex(x : ArrayView[Double]) -> Unit raise @fft.FftError {
+fn check_complex(
+  name : String,
+  x : ArrayView[Double],
+) -> Unit raise @fft.FftError {
   guard x.length() % 2 == 0 else {
     raise @fft.InvalidParameter(
-      "interleaved complex input of odd length \{x.length()}",
+      name~,
+      reason="interleaved complex values of odd length \{x.length()}",
     )
   }
 }
@@ -227,8 +231,8 @@ pub fn convolve_complex(
   mode~ : Mode = Full,
   method~ : Method = Auto,
 ) -> FixedArray[Double] raise @fft.FftError {
-  check_complex(a)
-  check_complex(b)
+  check_complex("a", a)
+  check_complex("b", b)
   let n1 = a.length() / 2
   let n2 = b.length() / 2
   check_inputs(n1, n2)
@@ -245,8 +249,8 @@ pub fn correlate_complex(
   mode~ : Mode = Full,
   method~ : Method = Auto,
 ) -> FixedArray[Double] raise @fft.FftError {
-  check_complex(a)
-  check_complex(b)
+  check_complex("a", a)
+  check_complex("b", b)
   let n1 = a.length() / 2
   let n2 = b.length() / 2
   check_inputs(n1, n2)
@@ -258,8 +262,8 @@ pub fn correlate_complex(
 ///|
 fn size(shape : ArrayView[Int32]) -> Int32 raise @fft.FftError {
   let mut t = 1
-  for s in shape {
-    guard s >= 1 else { raise @fft.InvalidShape("dimension \{s} below 1") }
+  for i, s in shape {
+    guard s >= 1 else { raise @fft.InvalidDimension(axis=i, size=s) }
     t = t * s
   }
   t
@@ -304,11 +308,22 @@ pub fn convolve_n(
   mode~ : Mode = Full,
 ) -> (FixedArray[Double], FixedArray[Int32]) raise @fft.FftError {
   let d = a_shape.length()
-  guard d >= 1 && b_shape.length() == d else {
-    raise @fft.InvalidShape("ranks \{d} and \{b_shape.length()}")
+  guard d >= 1 else {
+    raise @fft.InvalidParameter(name="a_shape", reason="no dimensions")
   }
-  guard a.length() == size(a_shape) && b.length() == size(b_shape) else {
-    raise @fft.InvalidShape("values do not match the shapes")
+  guard b_shape.length() == d else {
+    raise @fft.InvalidParameter(
+      name="b_shape",
+      reason="\{b_shape.length()} dimensions, a_shape has \{d}",
+    )
+  }
+  let a_size = size(a_shape)
+  guard a.length() == a_size else {
+    raise @fft.ShapeMismatch(expected=a_size, got=a.length())
+  }
+  let b_size = size(b_shape)
+  guard b.length() == b_size else {
+    raise @fft.ShapeMismatch(expected=b_size, got=b.length())
   }
   if mode == Valid {
     let mut a_larger = true
@@ -318,8 +333,9 @@ pub fn convolve_n(
       b_larger = b_larger && b_shape[i] >= a_shape[i]
     }
     guard a_larger || b_larger else {
-      raise @fft.InvalidShape(
-        "valid mode needs one array at least as large as the other on every axis",
+      raise @fft.InvalidParameter(
+        name="mode",
+        reason="Valid needs one array at least as large as the other on every axis",
       )
     }
   }
@@ -392,7 +408,9 @@ fn Fir::new(
   guard m >= 1 else { raise @fft.InvalidLength(m) }
   let (l, block) = match block {
     Some(b) => {
-      guard b >= 1 else { raise @fft.InvalidParameter("block \{b} below 1") }
+      guard b >= 1 else {
+        raise @fft.InvalidParameter(name="block", reason="below 1: \{b}")
+      }
       let l = @fft.next_fast_len(b + m - 1, real=true)
       (l, b)
     }

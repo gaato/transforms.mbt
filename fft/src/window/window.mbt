@@ -55,7 +55,9 @@ pub fn overlap_sum(
   hop : Int32,
   squared~ : Bool = false,
 ) -> FixedArray[Double] raise @fft.FftError {
-  guard hop >= 1 else { raise @fft.InvalidParameter("hop \{hop} below 1") }
+  guard hop >= 1 else {
+    raise @fft.InvalidParameter(name="hop", reason="below 1: \{hop}")
+  }
   let out = FixedArray::make(hop, 0.0)
   for i, w in window {
     out[i % hop] = out[i % hop] + (if squared { w * w } else { w })
@@ -128,7 +130,10 @@ fn symmetric(
       })
     Kaiser(beta~) => {
       guard beta.abs() <= 700.0 else {
-        raise @fft.InvalidParameter("Kaiser beta \{beta} beyond 700")
+        raise @fft.InvalidParameter(
+          name="window",
+          reason="Kaiser beta \{beta} beyond 700",
+        )
       }
       let alpha = (m - 1).to_double() / 2.0
       let denominator = bessel_i0(beta)
@@ -163,7 +168,10 @@ fn symmetric(
     }
     Gaussian(std~) => {
       guard std > 0.0 else {
-        raise @fft.InvalidParameter("Gaussian std \{std} not positive")
+        raise @fft.InvalidParameter(
+          name="window",
+          reason="Gaussian std \{std} not positive",
+        )
       }
       let centre = (m - 1).to_double() / 2.0
       FixedArray::makei(m, n => {

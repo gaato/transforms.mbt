@@ -14,19 +14,7 @@ pub fn NdPlan::new(
   shape : ArrayView[Int32],
   axes? : ArrayView[Int32],
 ) -> NdPlan raise FftError {
-  guard shape.length() >= 1 else { raise InvalidShape("empty shape") }
-  for d in shape {
-    guard d >= 1 else { raise InvalidShape("dimension \{d} below 1") }
-  }
-  let axes = match axes {
-    Some(axes) => FixedArray::makei(axes.length(), i => axes[i])
-    None => FixedArray::makei(shape.length(), i => i)
-  }
-  for a in axes {
-    guard a >= 0 && a < shape.length() else {
-      raise InvalidShape("axis \{a} outside \{shape.length()} dimensions")
-    }
-  }
+  let axes = checked_axes(shape, axes)
   let plans = []
   for a in axes {
     plans.push(ComplexPlan::new(shape[a]))
@@ -96,7 +84,7 @@ pub fn rfftn(
   let out_shape = halved(shape, last)
   let total = product(shape)
   guard x.length() == total else {
-    raise InvalidShape("\{x.length()} values for \{total}")
+    raise ShapeMismatch(expected=total, got=x.length())
   }
   let out = FixedArray::make(2 * product(out_shape[:]), 0.0)
   let n = shape[last]
@@ -138,7 +126,7 @@ pub fn irfftn(
   let in_shape = halved(shape, last)
   let count = product(in_shape[:])
   guard x.length() == 2 * count else {
-    raise InvalidShape("\{x.length() / 2} complex values for \{count}")
+    raise ShapeMismatch(expected=2 * count, got=x.length())
   }
   let buf = FixedArray::makei(x.length(), i => x[i])
   let others = axes.filter(a => a != last)
@@ -220,21 +208,11 @@ fn real_axes(
   shape : ArrayView[Int32],
   axes : ArrayView[Int32]?,
 ) -> (Array[Int32], Int32) raise FftError {
-  guard shape.length() >= 1 else { raise InvalidShape("empty shape") }
-  for d in shape {
-    guard d >= 1 else { raise InvalidShape("dimension \{d} below 1") }
+  let axes = checked_axes(shape, axes)
+  guard axes.length() >= 1 else {
+    raise InvalidParameter(name="axes", reason="empty")
   }
-  let axes = match axes {
-    Some(a) => a.to_array()
-    None => Array::makei(shape.length(), i => i)
-  }
-  guard axes.length() >= 1 else { raise InvalidShape("no axes") }
-  for a in axes {
-    guard a >= 0 && a < shape.length() else {
-      raise InvalidShape("axis \{a} outside \{shape.length()} dimensions")
-    }
-  }
-  (axes, axes[axes.length() - 1])
+  (Array::from_iter(axes.iter()), axes[axes.length() - 1])
 }
 
 ///|
@@ -246,4 +224,29 @@ fn halved(shape : ArrayView[Int32], axis : Int32) -> FixedArray[Int32] {
       shape[i]
     }
   })
+}
+
+///|
+/// Checks a shape (at least one dimension, each at least 1) and the axes
+/// over it, all of them when omitted.
+fn checked_axes(
+  shape : ArrayView[Int32],
+  axes : ArrayView[Int32]?,
+) -> FixedArray[Int32] raise FftError {
+  guard shape.length() >= 1 else {
+    raise InvalidParameter(name="shape", reason="no dimensions")
+  }
+  for i, d in shape {
+    guard d >= 1 else { raise InvalidDimension(axis=i, size=d) }
+  }
+  let axes = match axes {
+    Some(axes) => FixedArray::makei(axes.length(), i => axes[i])
+    None => FixedArray::makei(shape.length(), i => i)
+  }
+  for a in axes {
+    guard a >= 0 && a < shape.length() else {
+      raise InvalidAxis(axis=a, dims=shape.length())
+    }
+  }
+  axes
 }

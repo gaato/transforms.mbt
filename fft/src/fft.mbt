@@ -11,7 +11,9 @@ pub(all) enum Norm {
 
 ///|
 /// Every error of this module. Checks run when a plan is built and when a
-/// call starts, never inside the kernels.
+/// call starts, never inside the kernels, whose passes skip bounds checks
+/// and rely on them. The constructor and its numeric fields are the
+/// contract to branch on; a `reason` is for people and may change.
 #non_exhaustive
 #derive(Debug)
 pub(all) suberror FftError {
@@ -21,10 +23,15 @@ pub(all) suberror FftError {
   BufferTooShort(needed~ : Int32, got~ : Int32)
   /// A stride below 1.
   InvalidStride(Int32)
-  /// Shape and axes that do not describe the buffer.
-  InvalidShape(String)
-  /// A parameter outside its domain, such as a hop longer than the window.
-  InvalidParameter(String)
+  /// An argument outside its domain, such as a hop longer than the window;
+  /// `name` is the argument's name in the function's signature.
+  InvalidParameter(name~ : String, reason~ : String)
+  /// An axis outside 0 ..< dims.
+  InvalidAxis(axis~ : Int32, dims~ : Int32)
+  /// A dimension of a shape below 1.
+  InvalidDimension(axis~ : Int32, size~ : Int32)
+  /// A number of values that is not what the shape or configuration needs.
+  ShapeMismatch(expected~ : Int32, got~ : Int32)
   /// The window and hop of an STFT fail the nonzero-overlap-add condition,
   /// so the inverse cannot recover the signal; `min` is the smallest
   /// overlap-added squared window.
@@ -115,7 +122,9 @@ fn check_span(
   stride : Int32,
 ) -> Unit raise FftError {
   guard stride >= 1 else { raise InvalidStride(stride) }
-  guard offset >= 0 else { raise InvalidParameter("negative offset \{offset}") }
+  guard offset >= 0 else {
+    raise InvalidParameter(name="offset", reason="negative: \{offset}")
+  }
   let needed = 2 * (offset + (n - 1) * stride + 1)
   guard needed <= len else { raise BufferTooShort(needed~, got=len) }
 }
@@ -383,16 +392,26 @@ pub fn irfft(
 }
 
 ///|
+/// Interleaved complex values come in pairs.
+fn check_interleaved(
+  name : String,
+  x : ArrayView[Double],
+) -> Unit raise FftError {
+  guard x.length() % 2 == 0 else {
+    raise InvalidParameter(
+      name~,
+      reason="interleaved complex values of odd length \{x.length()}",
+    )
+  }
+}
+
+///|
 /// `x` cut or zero-padded to n complex values, in a new array.
 fn complex_input(
   x : ArrayView[Double],
   n : Int32?,
 ) -> FixedArray[Double] raise FftError {
-  guard x.length() % 2 == 0 else {
-    raise InvalidParameter(
-      "interleaved complex input of odd length \{x.length()}",
-    )
-  }
+  check_interleaved("x", x)
   let n = match n {
     Some(n) => n
     None => x.length() / 2

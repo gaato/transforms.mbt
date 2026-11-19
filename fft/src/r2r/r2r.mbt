@@ -78,7 +78,10 @@ pub fn R2rPlan::new(
   match (algorithm, kind) {
     (Dct(_), I) => {
       guard n >= 2 else {
-        raise @fft.InvalidParameter("DCT-I needs at least 2 values")
+        raise @fft.InvalidParameter(
+          name="n",
+          reason="DCT-I needs at least 2 values, got \{n}",
+        )
       }
       real = Some(@fft.RealPlan::new(2 * (n - 1)))
       work = 2 * n
@@ -508,23 +511,28 @@ pub fn transform_n(
   orthogonalize? : Bool,
   inverse~ : Bool = false,
 ) -> FixedArray[Double] raise @fft.FftError {
+  guard shape.length() >= 1 else {
+    raise @fft.InvalidParameter(name="shape", reason="no dimensions")
+  }
   let mut total = 1
-  for d in shape {
-    guard d >= 1 else { raise @fft.InvalidShape("dimension \{d} below 1") }
+  for i, d in shape {
+    guard d >= 1 else { raise @fft.InvalidDimension(axis=i, size=d) }
     total = total * d
   }
   guard x.length() == total else {
-    raise @fft.InvalidShape("\{x.length()} values for \{total}")
+    raise @fft.ShapeMismatch(expected=total, got=x.length())
   }
   let axes = match axes {
     Some(a) => a.to_array()
     None => Array::makei(shape.length(), i => i)
   }
-  let buf = FixedArray::makei(total, i => x[i])
   for a in axes {
     guard a >= 0 && a < shape.length() else {
-      raise @fft.InvalidShape("axis \{a} outside \{shape.length()} dimensions")
+      raise @fft.InvalidAxis(axis=a, dims=shape.length())
     }
+  }
+  let buf = FixedArray::makei(total, i => x[i])
+  for a in axes {
     let len = shape[a]
     let mut inner = 1
     for d in (a + 1)..<shape.length() {

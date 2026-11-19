@@ -78,21 +78,29 @@ pub fn StftConfig::new(
 ) -> StftConfig raise @fft.FftError {
   let w = window.length()
   guard w >= 1 else { raise @fft.InvalidLength(w) }
-  guard hop >= 1 else { raise @fft.InvalidParameter("hop \{hop} below 1") }
+  guard hop >= 1 else {
+    raise @fft.InvalidParameter(name="hop", reason="below 1: \{hop}")
+  }
   let fft_len = match fft_len {
     Some(n) => n
     None => w
   }
   guard fft_len >= w else {
-    raise @fft.InvalidParameter("fft_len \{fft_len} below the window's \{w}")
+    raise @fft.InvalidParameter(
+      name="fft_len",
+      reason="\{fft_len} is below the window's length \{w}",
+    )
   }
   guard boundary >= 0 else {
-    raise @fft.InvalidParameter("negative boundary \{boundary}")
+    raise @fft.InvalidParameter(name="boundary", reason="negative: \{boundary}")
   }
   match scaling {
     Psd(sample_rate~) =>
       if !(sample_rate > 0.0) {
-        raise @fft.InvalidParameter("sample rate \{sample_rate} not positive")
+        raise @fft.InvalidParameter(
+          name="scaling",
+          reason="sample rate \{sample_rate} not positive",
+        )
       }
     _ => ()
   }
@@ -127,7 +135,8 @@ pub fn StftConfig::scipy(
   }
   guard window.length() == segment else {
     raise @fft.InvalidParameter(
-      "window of \{window.length()} for a segment of \{segment}",
+      name="window",
+      reason="\{window.length()} values for a segment of \{segment}",
     )
   }
   let overlap = match overlap {
@@ -135,7 +144,10 @@ pub fn StftConfig::scipy(
     None => segment / 2
   }
   guard overlap >= 0 && overlap < segment else {
-    raise @fft.InvalidParameter("overlap \{overlap} outside 0 ..< \{segment}")
+    raise @fft.InvalidParameter(
+      name="overlap",
+      reason="\{overlap} outside 0 ..< \{segment}",
+    )
   }
   StftConfig::new(
     window~,
@@ -443,7 +455,8 @@ pub fn stft_complex(
 ) -> Spectrogram raise @fft.FftError {
   guard x.length() % 2 == 0 else {
     raise @fft.InvalidParameter(
-      "interleaved complex input of odd length \{x.length()}",
+      name="x",
+      reason="interleaved complex values of odd length \{x.length()}",
     )
   }
   let p = padded(x, config, 2)
@@ -554,9 +567,7 @@ pub fn istft(
   length? : Int32,
 ) -> FixedArray[Double] raise @fft.FftError {
   guard spectrogram.bins == config.bins() else {
-    raise @fft.InvalidShape(
-      "\{spectrogram.bins} bins for a configuration of \{config.bins()}",
-    )
+    raise @fft.ShapeMismatch(expected=config.bins(), got=spectrogram.bins)
   }
   check_nola(config)
   let frames = spectrogram.frames
@@ -620,7 +631,8 @@ struct StftStream {
 pub fn StftStream::new(config : StftConfig) -> StftStream raise @fft.FftError {
   if config.boundary > 0 && config.padding == Periodic {
     raise @fft.InvalidParameter(
-      "periodic boundary padding needs the whole signal; use stft",
+      name="config",
+      reason="periodic boundary padding needs the whole signal; use stft",
     )
   }
   {
@@ -913,7 +925,10 @@ pub fn IstftStream::step(
     }
     if end {
       guard self.filled == 0 else {
-        raise @fft.InvalidShape("input ended inside a frame")
+        raise @fft.InvalidParameter(
+          name="input",
+          reason="ended inside a frame of \{self.frame.length()} values",
+        )
       }
       self.done = true
       return Done

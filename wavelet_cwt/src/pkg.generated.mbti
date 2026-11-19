@@ -26,8 +26,9 @@ pub fn scale_to_frequency(ContinuousWavelet, Double, sampling_period? : Double) 
 pub(all) suberror CwtError {
   InvalidLength(Int32)
   InvalidScale(Double)
-  InvalidParameter(String)
-  NotInvertible(String)
+  InvalidParameter(name~ : String, reason~ : String)
+  ShapeMismatch(expected~ : Int32, got~ : Int32)
+  NotInvertible(reason~ : String)
 }
 
 // Types and methods

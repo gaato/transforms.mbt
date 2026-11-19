@@ -45,8 +45,10 @@ pub(all) suberror WaveletError {
   UnknownWavelet(String)
   InvalidLevel(level~ : Int32, max~ : Int32)
   InvalidLength(Int32)
-  InvalidShape(String)
-  InvalidParameter(String)
+  InvalidParameter(name~ : String, reason~ : String)
+  InvalidAxis(axis~ : Int32, dims~ : Int32)
+  InvalidDimension(axis~ : Int32, size~ : Int32)
+  ShapeMismatch(expected~ : Int32, got~ : Int32)
 }
 
 // Types and methods

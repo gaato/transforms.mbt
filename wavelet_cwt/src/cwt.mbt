@@ -1,15 +1,21 @@
 ///|
-/// Every error of this module.
+/// Every error of this module, including the `stockwell` package's, raised
+/// when a call starts. The constructor and its numeric fields are the
+/// contract to branch on; a `reason` is for people and may change.
 #non_exhaustive
 #derive(Debug)
 pub(all) suberror CwtError {
   InvalidLength(Int32)
   /// A scale or frequency that is not positive and finite.
   InvalidScale(Double)
-  InvalidParameter(String)
+  /// An argument outside its domain; `name` is the argument's name in the
+  /// function's signature.
+  InvalidParameter(name~ : String, reason~ : String)
+  /// A number of values that is not what the shape needs.
+  ShapeMismatch(expected~ : Int32, got~ : Int32)
   /// The wavelet has no inverse formula here (not admissible, or no known
   /// reconstruction constant).
-  NotInvertible(String)
+  NotInvertible(reason~ : String)
 }
 
 ///|

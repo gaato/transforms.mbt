@@ -29,7 +29,8 @@ pub fn MdctPlan::new(
 ) -> MdctPlan raise @fft.FftError {
   guard n >= 2 && n % 2 == 0 else {
     raise @fft.InvalidParameter(
-      "MDCT needs an even number of coefficients, got \{n}",
+      name="n",
+      reason="an MDCT needs an even number of coefficients, got \{n}",
     )
   }
   {
@@ -139,7 +140,10 @@ pub fn kbd_window(
   beta~ : Double,
 ) -> FixedArray[Double] raise @fft.FftError {
   guard len >= 2 && len % 2 == 0 else {
-    raise @fft.InvalidParameter("KBD windows have an even length, got \{len}")
+    raise @fft.InvalidParameter(
+      name="len",
+      reason="KBD windows have an even length, got \{len}",
+    )
   }
   let half = len / 2
   let kaiser = @window.make(Kaiser(beta~), half + 1, Symmetric)

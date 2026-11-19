@@ -1,5 +1,7 @@
 ///|
-/// Every error of this module.
+/// Every error of this module, raised when a call starts. The constructor
+/// and its numeric fields are the contract to branch on; a `reason` is for
+/// people and may change.
 #non_exhaustive
 #derive(Debug)
 pub(all) suberror WaveletError {
@@ -9,9 +11,16 @@ pub(all) suberror WaveletError {
   InvalidLevel(level~ : Int32, max~ : Int32)
   /// A signal or filter length the transform cannot take.
   InvalidLength(Int32)
-  /// Coefficient arrays whose lengths do not fit together.
-  InvalidShape(String)
-  InvalidParameter(String)
+  /// An argument outside its domain; `name` is the argument's name in the
+  /// function's signature.
+  InvalidParameter(name~ : String, reason~ : String)
+  /// An axis outside 0 ..< dims.
+  InvalidAxis(axis~ : Int32, dims~ : Int32)
+  /// A dimension of a shape below 1.
+  InvalidDimension(axis~ : Int32, size~ : Int32)
+  /// A number of values (a grid's data, a band of coefficients) that is not
+  /// what the shape or the other inputs need.
+  ShapeMismatch(expected~ : Int32, got~ : Int32)
 }
 
 ///|

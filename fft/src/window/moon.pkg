@@ -1,3 +1,4 @@
 import {
   "gaato/fft",
+  "gaato/fft/internal/kernel",
 }

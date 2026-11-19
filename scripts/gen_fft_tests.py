@@ -21,6 +21,15 @@ ROOT = pathlib.Path(__file__).resolve().parent.parent
 OUT = ROOT / "fft/src/fft_oracle_test.mbt"
 TOL = 0.6
 
+def mbt(x):
+    """A double as a MoonBit literal: the mantissa needs a decimal point."""
+    r = repr(float(x))
+    mant, sep, exp = r.partition("e")
+    if sep and "." not in mant:
+        r = f"{mant}.0e{exp}"
+    return r
+
+
 FULL = list(range(1, 65))
 LARGE = [100, 101, 127, 210, 1000, 1009, 2003, 4096, 15015, 65536]
 INVERSE = list(range(1, 17)) + [101, 1009]
@@ -59,7 +68,7 @@ def real_input(n):
 
 
 def lit(z):
-    return f"{float(z.real)!r}, {float(z.imag)!r}"
+    return f"{mbt(z.real)}, {mbt(z.imag)}"
 
 
 def case(kind, n, ks, expected):

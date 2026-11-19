@@ -25,9 +25,6 @@ pub(all) enum Window {
   Kaiser(beta~ : Double)
   Tukey(alpha~ : Double)
   Gaussian(std~ : Double)
-  /// Dolph–Chebyshev with the given sidelobe attenuation in dB; computed
-  /// through an inverse DFT.
-  Chebyshev(attenuation~ : Double)
 }
 
 ///|
@@ -36,8 +33,18 @@ pub fn make(
   len : Int32,
   symmetry : Symmetry,
 ) -> FixedArray[Double] raise @fft.FftError {
-  ignore((window, len, symmetry))
-  ...
+  guard len >= 1 else { raise @fft.InvalidLength(len) }
+  // SciPy returns [1] for one point before extending a periodic window.
+  if len == 1 {
+    return [1.0]
+  }
+  match symmetry {
+    Symmetric => symmetric(window, len)
+    Periodic => {
+      let w = symmetric(window, len + 1)
+      FixedArray::makei(len, i => w[i])
+    }
+  }
 }
 
 ///|
@@ -48,8 +55,12 @@ pub fn overlap_sum(
   hop : Int32,
   squared~ : Bool = false,
 ) -> FixedArray[Double] raise @fft.FftError {
-  ignore((window, hop, squared))
-  ...
+  guard hop >= 1 else { raise @fft.InvalidParameter("hop \{hop} below 1") }
+  let out = FixedArray::make(hop, 0.0)
+  for i, w in window {
+    out[i % hop] = out[i % hop] + (if squared { w * w } else { w })
+  }
+  out
 }
 
 ///|
@@ -59,6 +70,139 @@ pub fn cola_error(
   window : ArrayView[Double],
   hop : Int32,
 ) -> Double raise @fft.FftError {
-  ignore((window, hop))
-  ...
+  let sums = overlap_sum(window, hop)
+  let mut mean = 0.0
+  for v in sums {
+    mean = mean + v
+  }
+  mean = mean / sums.length().to_double()
+  guard mean != 0.0 else { return 1.0 / 0.0 }
+  let mut worst = 0.0
+  for v in sums {
+    let d = ((v - mean) / mean).abs()
+    if d > worst {
+      worst = d
+    }
+  }
+  worst
+}
+
+///|
+/// The symmetric window of length m ≥ 1, as SciPy defines it.
+fn symmetric(
+  window : Window,
+  m : Int32,
+) -> FixedArray[Double] raise @fft.FftError {
+  if m == 1 {
+    return [1.0]
+  }
+  match window {
+    Rectangular => FixedArray::make(m, 1.0)
+    Hann => cosine_sum([0.5, 0.5], m)
+    Hamming => cosine_sum([0.54, 0.46], m)
+    Blackman => cosine_sum([0.42, 0.5, 0.08], m)
+    BlackmanHarris => cosine_sum([0.35875, 0.48829, 0.14128, 0.01168], m)
+    FlatTop =>
+      cosine_sum(
+        [0.21557895, 0.41663158, 0.277263158, 0.083578947, 0.006947368],
+        m,
+      )
+    Bartlett => {
+      let d = (m - 1).to_double()
+      FixedArray::makei(m, n => {
+        let x = 2.0 * n.to_double() / d
+        if 2 * n <= m - 1 {
+          x
+        } else {
+          2.0 - x
+        }
+      })
+    }
+    Cosine =>
+      FixedArray::makei(m, n => {
+        let (_, s) = @kernel.cospi_sinpi(
+          (2 * n + 1).to_int64(),
+          (2 * m).to_int64(),
+        )
+        s
+      })
+    Kaiser(beta~) => {
+      guard beta.abs() <= 700.0 else {
+        raise @fft.InvalidParameter("Kaiser beta \{beta} beyond 700")
+      }
+      let alpha = (m - 1).to_double() / 2.0
+      let denominator = bessel_i0(beta)
+      FixedArray::makei(m, n => {
+        let r = (n.to_double() - alpha) / alpha
+        bessel_i0(beta * (1.0 - r * r).sqrt()) / denominator
+      })
+    }
+    Tukey(alpha~) => {
+      if alpha <= 0.0 {
+        return FixedArray::make(m, 1.0)
+      }
+      if alpha >= 1.0 {
+        return cosine_sum([0.5, 0.5], m)
+      }
+      let d = (m - 1).to_double()
+      let width = (alpha * d / 2.0).floor().to_int()
+      FixedArray::makei(m, n => {
+        let x = n.to_double()
+        if n <= width {
+          let (c, _) = @kernel.cospi_sinpi_real(-1.0 + 2.0 * x / alpha / d)
+          0.5 * (1.0 + c)
+        } else if n < m - width - 1 {
+          1.0
+        } else {
+          let (c, _) = @kernel.cospi_sinpi_real(
+            -2.0 / alpha + 1.0 + 2.0 * x / alpha / d,
+          )
+          0.5 * (1.0 + c)
+        }
+      })
+    }
+    Gaussian(std~) => {
+      guard std > 0.0 else {
+        raise @fft.InvalidParameter("Gaussian std \{std} not positive")
+      }
+      let centre = (m - 1).to_double() / 2.0
+      FixedArray::makei(m, n => {
+        let x = n.to_double() - centre
+        @kernel.exp(-(x * x) / (2.0 * std * std))
+      })
+    }
+  }
+}
+
+///|
+/// Σ a_k (-1)^k cos(2πkn/(m-1)): SciPy's `general_cosine` on its grid
+/// from -π to π.
+fn cosine_sum(a : FixedArray[Double], m : Int32) -> FixedArray[Double] {
+  FixedArray::makei(m, n => {
+    let mut w = a[0]
+    for k in 1..<a.length() {
+      let (c, _) = @kernel.cospi_sinpi(
+        (2 * k * n).to_int64(),
+        (m - 1).to_int64(),
+      )
+      w = if k % 2 == 1 { w - a[k] * c } else { w + a[k] * c }
+    }
+    w
+  })
+}
+
+///|
+/// The modified Bessel function I0 by its power series, all terms
+/// positive; |x| ≤ 700.
+fn bessel_i0(x : Double) -> Double {
+  let q = x * x / 4.0
+  let mut term = 1.0
+  let mut sum = 1.0
+  let mut k = 1
+  while term > sum * 1.0e-17 {
+    term = term * q / (k * k).to_double()
+    sum = sum + term
+    k = k + 1
+  }
+  sum
 }

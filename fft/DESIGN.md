@@ -67,6 +67,7 @@ Imports point one way: `kernel ← fft ← {r2r, window, conv}`,
 | Radices | 4, 2, 3 specialised; 5, 7 and other odd radices through the generic O(r²) pass for now; 4 first | pocketfft's set; radix 4 is fastest for powers of two; dedicated 5 and 7 when measured |
 | Large prime factors | Bluestein above a measured threshold, convolution length `next_smooth(2n − 1)` | O(n log n) for every n |
 | Bluestein chirp | k² reduced modulo 2n in integers before rounding | πk²/n in floating point loses the phase for large k |
+| Elementary functions in windows | the kernel's `cospi_sinpi_real` (exact reduction of a double modulo 2) and `exp` (Cody–Waite reduction, degree-9 polynomial from `scripts/gen_fft_exp.py`, measured 0.96 ulp) | principle 8 reaches the windows too |
 | Twiddles | `cospi_sinpi(p, q)`: exact integer reduction to an octant, one IEEE division to u in [0, 1/4], degree-6 polynomials in u² fitted with mpmath (`scripts/gen_fft_twiddle.py`) | accuracy and principle 8; Horner in doubles bottoms out near 1.2–1.5 ulp at any degree, measured 1.33 (sin) and 1.16 (cos) |
 | Real FFT, even n | complex FFT of n/2 plus a post-twiddle | smaller than dedicated real passes, about as fast |
 | Real FFT, odd n | complex FFT of n with zero imaginary parts | until a dedicated pass is measured to be worth it |
@@ -152,10 +153,19 @@ factorisation, Stockham passes, Bluestein), `ComplexPlan`, `RealPlan`,
 `NdPlan`, `fft`, `ifft`, `rfft`, `irfft`, `fftn`, `ifftn`, the frequency
 helpers, `next_fast_len`, the complex views and the stream resets.
 
-Still `...`: `rfftn`, `irfftn` and the packages `r2r`, `mdct`, `window`,
-`stft` and `conv`. Not measured yet: speed.
+`window` is implemented and tested: every window at lengths 1–33, both
+symmetries, against mpmath at 40 digits, with SciPy's `get_window` checked
+against mpmath when the tests are generated (`scripts/gen_fft_window_tests.py`).
+Errors stay within about 1 ulp except Kaiser (up to 7 ulp at β = 14, set by
+conditioning: x·I1/I0 ≈ β amplifies the rounding of its argument) and Tukey
+(3 ulp); tolerances are per kind. Dolph–Chebyshev is left out until the
+kernel has its own cosh and arccosh; `Window` is `#non_exhaustive`, so it
+can return without breaking callers.
 
-Next: `window` → `RealPlan` → `stft` end to end, streams included, before
+Still `...`: `rfftn`, `irfftn` and the packages `r2r`, `mdct`, `stft` and
+`conv`. Not measured yet: speed.
+
+Next: `stft` end to end on `window` and `RealPlan`, streams included, before
 the types of the outer packages are taken as settled; only compilation has
 checked them so far.
 

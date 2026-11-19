@@ -36,7 +36,6 @@ pub(all) enum Window {
   Kaiser(beta~ : Double)
   Tukey(alpha~ : Double)
   Gaussian(std~ : Double)
-  Chebyshev(attenuation~ : Double)
 }
 
 // Type aliases

@@ -14,6 +14,10 @@ pub fn[T : Real] convert(FixedArray[Double]) -> FixedArray[T]
 
 pub fn cospi_sinpi(Int64, Int64) -> (Double, Double)
 
+pub fn cospi_sinpi_real(Double) -> (Double, Double)
+
+pub fn exp(Double) -> Double
+
 pub fn factorize(Int32) -> Array[Pass]?
 
 pub fn next_smooth(Int32) -> Int32

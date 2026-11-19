@@ -15,7 +15,7 @@ pub fn idct(ArrayView[Double], n? : Int32, kind? : Kind, norm? : @fft.Norm, orth
 
 pub fn idst(ArrayView[Double], n? : Int32, kind? : Kind, norm? : @fft.Norm, orthogonalize? : Bool) -> FixedArray[Double] raise @fft.FftError
 
-pub fn transform_n(ArrayView[Double], ArrayView[Int32], Transform, axes? : ArrayView[Int32], norm? : @fft.Norm, orthogonalize? : Bool) -> FixedArray[Double] raise @fft.FftError
+pub fn transform_n(ArrayView[Double], ArrayView[Int32], Transform, axes? : ArrayView[Int32], norm? : @fft.Norm, orthogonalize? : Bool, inverse? : Bool) -> FixedArray[Double] raise @fft.FftError
 
 // Errors
 
@@ -30,7 +30,8 @@ pub(all) enum Kind {
 
 type R2rPlan
 pub fn R2rPlan::execute(Self, ArrayView[Double], FixedArray[Double], norm? : @fft.Norm, orthogonalize? : Bool) -> Unit raise @fft.FftError
-pub fn R2rPlan::new(Transform, Int32) -> Self raise @fft.FftError
+pub fn R2rPlan::length(Self) -> Int32
+pub fn R2rPlan::new(Transform, Int32, inverse? : Bool) -> Self raise @fft.FftError
 
 #derive(Eq, @debug.Debug)
 pub(all) enum Transform {

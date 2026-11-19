@@ -178,9 +178,18 @@ including signals shorter than the boundary and the empty signal.
 `StftStream` refuses periodic boundary padding, which needs the end of the
 signal before the first frame.
 
-Still `...`: `rfftn`, `irfftn` and the packages `r2r`, `mdct` and `conv`. Not measured yet: speed.
+`r2r` is implemented: all eight DCT/DST types with SciPy's norms,
+`orthogonalize` and inverses, on the real and complex plans with exact
+rational twiddles (bit-identical across backends, hash-tested). Against
+mpmath at 40 digits (`scripts/gen_fft_r2r_tests.py`: lengths 1–20, 64, 101,
+210, 1000, and every norm × orthogonalize × inverse at 2, 3, 8, 9, where
+generation also checks SciPy) the worst error is 1.27 ε·log₂ n, at n = 2
+with the √2 rescaling; the tests allow 2.5. `transform_n` gained `inverse`,
+since an inverse is not `transform.inverse()` under SciPy's scaling.
 
-Next: `r2r`, `mdct` and `conv` the same way, before their types are taken
+Still `...`: `rfftn`, `irfftn` and the packages `mdct` and `conv`. Not measured yet: speed.
+
+Next: `mdct` and `conv` the same way, before their types are taken
 as settled; only compilation has checked them so far.
 
 ## Open decisions

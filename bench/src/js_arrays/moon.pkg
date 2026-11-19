@@ -1,0 +1,10 @@
+// How MoonBit's FixedArray[Double] compares with a Float64Array on the js
+// backend, for moonbit-docs#646. Every import is a test import.
+
+import {
+  "gaato/fft",
+  "moonbitlang/core/bench",
+  "moonbitlang/core/math",
+} for "test"
+
+supported_targets = "js"

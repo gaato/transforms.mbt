@@ -64,7 +64,8 @@ Imports point one way: `kernel ← fft ← {r2r, window, conv}`,
 | Part | Choice | Why |
 |---|---|---|
 | Complex FFT | Stockham auto-sort, ping-ponging two buffers | no bit reversal; reads in order, which matters on wasm-gc and js |
-| Radices | 4, 2, 3 specialised; 5, 7 and other odd radices through the generic O(r²) pass for now; 4 first | pocketfft's set; radix 4 is fastest for powers of two; dedicated 5 and 7 when measured |
+| Radices | 4, 2, 3, 5, 7 specialised (constants generated with mpmath); other odd radices up to 100 through a generic pass pairing j with r − j over a table of r roots; 4 first | pocketfft's set; the generic O(r²) pass made 5⁶ and 7⁵ 30 times slower than pocketfft before 5 and 7 had their own |
+| Bounds checks in the passes | none (`unsafe_get`/`unsafe_set`): the plan fixes every index | 10–20% on native; the oracle and hash tests cover every pass |
 | Large prime factors | Bluestein above a measured threshold, convolution length `next_smooth(2n − 1)` | O(n log n) for every n |
 | Bluestein chirp | k² reduced modulo 2n in integers before rounding | πk²/n in floating point loses the phase for large k |
 | Elementary functions in windows | the kernel's `cospi_sinpi_real` (exact reduction of a double modulo 2) and `exp` (Cody–Waite reduction, degree-9 polynomial from `scripts/gen_fft_exp.py`, measured 0.96 ulp) | principle 8 reaches the windows too |
@@ -210,10 +211,27 @@ is provisional until measured.
 
 `rfftn` and `irfftn` follow NumPy (a real transform along the last of
 the axes, complex along the rest); tests check them against `fftn` and as
-each other's inverse. No body in the module is a todo any more. Not measured yet: speed.
+each other's inverse. No body in the module is a todo any more. 
 
-Next: speed: the Bluestein threshold, dedicated
-radix-5/7 passes and the `Auto` crossover, measured on CPUs 4–5.
+Speed (`bench/src/speed`, `moon bench --release`, CPU 4, against NumPy's
+pocketfft from `scripts/bench_fft_numpy.py` on the same core), as the ratio
+of our time to pocketfft's, native:
+
+| Length | Ratio |
+|---|---|
+| 1024, 65536, 2²⁰ (complex) | 1.3, 1.1, 1.1 |
+| 97 (generic pass), 101 (Bluestein) | 0.66, 0.75 |
+| 1009, 10007 (Bluestein) | 1.45, 1.5 |
+| 3⁸, 5⁶, 7⁵, 15015 | 2.1, 1.9, 2.8, 2.3 |
+| real 1024, 65536, 2²⁰ | 1.3, 1.9, 1.5 |
+| real 3⁸ (odd length, through a complex FFT of n) | 3.2 |
+
+wasm-gc and js run within about 1.2 times native. The generic pass and
+Bluestein cost the same around the threshold (97 against 101), so it stays
+at 100.
+
+Next: per-pass contiguous twiddle tables and a real radix-3 path, the
+remaining gaps; the `Auto` crossover of `conv`, unmeasured.
 
 ## Open decisions
 

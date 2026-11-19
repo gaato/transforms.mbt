@@ -131,7 +131,9 @@ pub fn[T : Real] stockham(
       Radix2 => pass2(x, y, m, s, roots, sign)
       Radix3 => pass3(x, y, m, s, roots, sign)
       Radix4 => pass4(x, y, m, s, roots, sign)
-      _ => pass_odd(x, y, r, m, s, n, roots, sign)
+      Radix5 => pass5(x, y, m, s, roots, sign)
+      Radix7 => pass7(x, y, m, s, roots, sign)
+      Odd(_) => pass_odd(x, y, r, m, s, n, roots, sign)
     }
     len = m
     s = s * r
@@ -182,8 +184,7 @@ fn[T : Real] pass3(
   sign : Int32,
 ) -> Unit {
   let half = T::from_double(0.5)
-  // sin(2π/3) = √3/2, correctly rounded.
-  let h = T::from_double(0.8660254037844386)
+  let h = T::from_double(s3_1)
   for p in 0..<m {
     let (w1r, w1i) = twiddle(roots, p * s, sign)
     let (w2r, w2i) = twiddle(roots, 2 * p * s, sign)
@@ -271,39 +272,237 @@ fn[T : Real] pass4(
 }
 
 ///|
+/// Writes y·w for the k-th output of a butterfly.
+#inline
+fn[T : Real] put(
+  y : FixedArray[T],
+  o : Int,
+  vr : T,
+  vi : T,
+  wr : T,
+  wi : T,
+) -> Unit {
+  y[o] = vr * wr - vi * wi
+  y[o + 1] = vr * wi + vi * wr
+}
+
+///|
+/// Radix 5: with t_k = a_k + a_(5-k), d_k = a_k - a_(5-k),
+/// y_k = a0 + Σ cos(2πjk/5) t_j ± i·sign Σ sin(2πjk/5) d_j.
+fn[T : Real] pass5(
+  x : FixedArray[T],
+  y : FixedArray[T],
+  m : Int,
+  s : Int,
+  roots : FixedArray[T],
+  sign : Int,
+) -> Unit {
+  let c1 = T::from_double(c5_1)
+  let c2 = T::from_double(c5_2)
+  let s1 = T::from_double(if sign < 0 { -s5_1 } else { s5_1 })
+  let s2 = T::from_double(if sign < 0 { -s5_2 } else { s5_2 })
+  for p in 0..<m {
+    let (w1r, w1i) = twiddle(roots, p * s, sign)
+    let (w2r, w2i) = twiddle(roots, 2 * p * s, sign)
+    let (w3r, w3i) = twiddle(roots, 3 * p * s, sign)
+    let (w4r, w4i) = twiddle(roots, 4 * p * s, sign)
+    for q in 0..<s {
+      let i0 = 2 * (q + s * p)
+      let i1 = i0 + 2 * s * m
+      let i2 = i1 + 2 * s * m
+      let i3 = i2 + 2 * s * m
+      let i4 = i3 + 2 * s * m
+      let a0r = x[i0]
+      let a0i = x[i0 + 1]
+      let t1r = x[i1] + x[i4]
+      let t1i = x[i1 + 1] + x[i4 + 1]
+      let t2r = x[i2] + x[i3]
+      let t2i = x[i2 + 1] + x[i3 + 1]
+      let d1r = x[i1] - x[i4]
+      let d1i = x[i1 + 1] - x[i4 + 1]
+      let d2r = x[i2] - x[i3]
+      let d2i = x[i2 + 1] - x[i3 + 1]
+      let o0 = 2 * (q + s * 5 * p)
+      let o1 = o0 + 2 * s
+      let o2 = o1 + 2 * s
+      let o3 = o2 + 2 * s
+      let o4 = o3 + 2 * s
+      y[o0] = a0r + t1r + t2r
+      y[o0 + 1] = a0i + t1i + t2i
+      let m1r = a0r + c1 * t1r + c2 * t2r
+      let m1i = a0i + c1 * t1i + c2 * t2i
+      let m2r = a0r + c2 * t1r + c1 * t2r
+      let m2i = a0i + c2 * t1i + c1 * t2i
+      // i·(s1 d1 + s2 d2) and i·(s2 d1 - s1 d2)
+      let n1r = -(s1 * d1i + s2 * d2i)
+      let n1i = s1 * d1r + s2 * d2r
+      let n2r = -(s2 * d1i - s1 * d2i)
+      let n2i = s2 * d1r - s1 * d2r
+      put(y, o1, m1r + n1r, m1i + n1i, w1r, w1i)
+      put(y, o4, m1r - n1r, m1i - n1i, w4r, w4i)
+      put(y, o2, m2r + n2r, m2i + n2i, w2r, w2i)
+      put(y, o3, m2r - n2r, m2i - n2i, w3r, w3i)
+    }
+  }
+}
+
+///|
+/// Radix 7, as radix 5 with three pairs.
+fn[T : Real] pass7(
+  x : FixedArray[T],
+  y : FixedArray[T],
+  m : Int,
+  s : Int,
+  roots : FixedArray[T],
+  sign : Int,
+) -> Unit {
+  let c1 = T::from_double(c7_1)
+  let c2 = T::from_double(c7_2)
+  let c3 = T::from_double(c7_3)
+  let g = if sign < 0 { -1.0 } else { 1.0 }
+  let s1 = T::from_double(g * s7_1)
+  let s2 = T::from_double(g * s7_2)
+  let s3 = T::from_double(g * s7_3)
+  for p in 0..<m {
+    let ws : FixedArray[(T, T)] = FixedArray::makei(7, k => twiddle(
+      roots,
+      k * p * s,
+      sign,
+    ))
+    for q in 0..<s {
+      let i0 = 2 * (q + s * p)
+      let st = 2 * s * m
+      let a0r = x[i0]
+      let a0i = x[i0 + 1]
+      let t1r = x[i0 + st] + x[i0 + 6 * st]
+      let t1i = x[i0 + st + 1] + x[i0 + 6 * st + 1]
+      let t2r = x[i0 + 2 * st] + x[i0 + 5 * st]
+      let t2i = x[i0 + 2 * st + 1] + x[i0 + 5 * st + 1]
+      let t3r = x[i0 + 3 * st] + x[i0 + 4 * st]
+      let t3i = x[i0 + 3 * st + 1] + x[i0 + 4 * st + 1]
+      let d1r = x[i0 + st] - x[i0 + 6 * st]
+      let d1i = x[i0 + st + 1] - x[i0 + 6 * st + 1]
+      let d2r = x[i0 + 2 * st] - x[i0 + 5 * st]
+      let d2i = x[i0 + 2 * st + 1] - x[i0 + 5 * st + 1]
+      let d3r = x[i0 + 3 * st] - x[i0 + 4 * st]
+      let d3i = x[i0 + 3 * st + 1] - x[i0 + 4 * st + 1]
+      let o0 = 2 * (q + s * 7 * p)
+      let os = 2 * s
+      y[o0] = a0r + t1r + t2r + t3r
+      y[o0 + 1] = a0i + t1i + t2i + t3i
+      // j = 1: (c1, s1) (c2, s2) (c3, s3)
+      let m1r = a0r + c1 * t1r + c2 * t2r + c3 * t3r
+      let m1i = a0i + c1 * t1i + c2 * t2i + c3 * t3i
+      let e1r = s1 * d1r + s2 * d2r + s3 * d3r
+      let e1i = s1 * d1i + s2 * d2i + s3 * d3i
+      // j = 2: (c2, s2) (c3, -s3) (c1, -s1)
+      let m2r = a0r + c2 * t1r + c3 * t2r + c1 * t3r
+      let m2i = a0i + c2 * t1i + c3 * t2i + c1 * t3i
+      let e2r = s2 * d1r - s3 * d2r - s1 * d3r
+      let e2i = s2 * d1i - s3 * d2i - s1 * d3i
+      // j = 3: (c3, s3) (c1, -s1) (c2, s2)
+      let m3r = a0r + c3 * t1r + c1 * t2r + c2 * t3r
+      let m3i = a0i + c3 * t1i + c1 * t2i + c2 * t3i
+      let e3r = s3 * d1r - s1 * d2r + s2 * d3r
+      let e3i = s3 * d1i - s1 * d2i + s2 * d3i
+      // i·e = (-e_im, e_re)
+      let (w1r, w1i) = ws[1]
+      let (w2r, w2i) = ws[2]
+      let (w3r, w3i) = ws[3]
+      let (w4r, w4i) = ws[4]
+      let (w5r, w5i) = ws[5]
+      let (w6r, w6i) = ws[6]
+      put(y, o0 + os, m1r - e1i, m1i + e1r, w1r, w1i)
+      put(y, o0 + 6 * os, m1r + e1i, m1i - e1r, w6r, w6i)
+      put(y, o0 + 2 * os, m2r - e2i, m2i + e2r, w2r, w2i)
+      put(y, o0 + 5 * os, m2r + e2i, m2i - e2r, w5r, w5i)
+      put(y, o0 + 3 * os, m3r - e3i, m3i + e3r, w3r, w3i)
+      put(y, o0 + 4 * os, m3r + e3i, m3i - e3r, w4r, w4i)
+    }
+  }
+}
+
+///|
+/// A generic odd radix r: pairs j and r - j as radix 5 does, over a table
+/// of the r roots ω^q (q < r), so no index arithmetic beyond an increment
+/// and a wrap per term. O(r²/2) per butterfly.
 fn[T : Real] pass_odd(
   x : FixedArray[T],
   y : FixedArray[T],
-  r : Int32,
-  m : Int32,
-  s : Int32,
-  n : Int32,
+  r : Int,
+  m : Int,
+  s : Int,
+  n : Int,
   roots : FixedArray[T],
-  sign : Int32,
+  sign : Int,
 ) -> Unit {
-  let a : FixedArray[T] = FixedArray::make(2 * r, T::from_double(0.0))
+  let zero = T::from_double(0.0)
+  let h = (r - 1) / 2
   let step = n / r
+  let cs : FixedArray[T] = FixedArray::make(r, zero)
+  let sn : FixedArray[T] = FixedArray::make(r, zero)
+  for q in 0..<r {
+    let (c, si) = twiddle(roots, q * step, sign)
+    cs[q] = c
+    sn[q] = si
+  }
+  let t : FixedArray[T] = FixedArray::make(2 * (h + 1), zero)
+  let d : FixedArray[T] = FixedArray::make(2 * (h + 1), zero)
+  let ws : FixedArray[T] = FixedArray::make(2 * r, zero)
   for p in 0..<m {
+    for k in 0..<r {
+      let (wr, wi) = twiddle(roots, p * k * s, sign)
+      ws[2 * k] = wr
+      ws[2 * k + 1] = wi
+    }
     for q in 0..<s {
-      for j in 0..<r {
-        let i = 2 * (q + s * (p + j * m))
-        a[2 * j] = x[i]
-        a[2 * j + 1] = x[i + 1]
+      let i0 = 2 * (q + s * p)
+      let st = 2 * s * m
+      let a0r = x[i0]
+      let a0i = x[i0 + 1]
+      let mut sumr = a0r
+      let mut sumi = a0i
+      for j in 1..=h {
+        let ij = i0 + j * st
+        let ik = i0 + (r - j) * st
+        t[2 * j] = x[ij] + x[ik]
+        t[2 * j + 1] = x[ij + 1] + x[ik + 1]
+        d[2 * j] = x[ij] - x[ik]
+        d[2 * j + 1] = x[ij + 1] - x[ik + 1]
+        sumr = sumr + t[2 * j]
+        sumi = sumi + t[2 * j + 1]
       }
-      for k in 0..<r {
-        let mut sr = a[0]
-        let mut si = a[1]
-        for j in 1..<r {
-          let (cr, ci) = twiddle(roots, j * k % r * step, sign)
-          let ar = a[2 * j]
-          let ai = a[2 * j + 1]
-          sr = sr + (ar * cr - ai * ci)
-          si = si + (ar * ci + ai * cr)
+      let o0 = 2 * (q + s * r * p)
+      let os = 2 * s
+      y[o0] = sumr
+      y[o0 + 1] = sumi
+      for k in 1..=h {
+        let mut mr = a0r
+        let mut mi = a0i
+        let mut er = zero
+        let mut ei = zero
+        let mut idx = 0
+        for j in 1..=h {
+          idx = idx + k
+          if idx >= r {
+            idx = idx - r
+          }
+          let c = cs[idx]
+          let si = sn[idx]
+          mr = mr + c * t[2 * j]
+          mi = mi + c * t[2 * j + 1]
+          er = er + si * d[2 * j]
+          ei = ei + si * d[2 * j + 1]
         }
-        let (wr, wi) = twiddle(roots, p * k * s, sign)
-        let o = 2 * (q + s * (r * p + k))
-        y[o] = sr * wr - si * wi
-        y[o + 1] = sr * wi + si * wr
+        put(y, o0 + k * os, mr - ei, mi + er, ws[2 * k], ws[2 * k + 1])
+        put(
+          y,
+          o0 + (r - k) * os,
+          mr + ei,
+          mi - er,
+          ws[2 * (r - k)],
+          ws[2 * (r - k) + 1],
+        )
       }
     }
   }

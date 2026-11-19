@@ -148,7 +148,7 @@ test "every backend computes the same bits" {
     h = bits_hash(h, @fft.ifft(x[:], norm=Ortho))
     h = bits_hash(h, @fft.rfft(x[0:n]))
   }
-  inspect(h, content="9806054919536362304")
+  inspect(h, content="15106929417235070748")
 }
 
 ///|

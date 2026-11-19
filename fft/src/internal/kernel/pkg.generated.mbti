@@ -8,6 +8,18 @@ import {
 // Values
 pub let bluestein_threshold : Int32
 
+pub let c3_1 : Double
+
+pub let c5_1 : Double
+
+pub let c5_2 : Double
+
+pub let c7_1 : Double
+
+pub let c7_2 : Double
+
+pub let c7_3 : Double
+
 pub fn chirp(Int32) -> FixedArray[Double]
 
 pub fn[T : Real] convert(FixedArray[Double]) -> FixedArray[T]
@@ -23,6 +35,18 @@ pub fn factorize(Int32) -> Array[Pass]?
 pub fn next_smooth(Int32) -> Int32
 
 pub fn roots(Int32) -> FixedArray[Double]
+
+pub let s3_1 : Double
+
+pub let s5_1 : Double
+
+pub let s5_2 : Double
+
+pub let s7_1 : Double
+
+pub let s7_2 : Double
+
+pub let s7_3 : Double
 
 pub fn[T : Real] stockham(FixedArray[T], FixedArray[T], Int32, ArrayView[Pass], FixedArray[T], Int32) -> FixedArray[T]
 

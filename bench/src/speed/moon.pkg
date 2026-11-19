@@ -1,0 +1,7 @@
+// Speed of gaato/fft's plans across lengths, against pocketfft (NumPy) in
+// scripts/bench_fft_numpy.py. Every import is a test import.
+
+import {
+  "gaato/fft",
+  "moonbitlang/core/bench",
+} for "test"

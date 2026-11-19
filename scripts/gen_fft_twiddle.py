@@ -104,6 +104,22 @@ def main():
         "]",
         "",
     ]
+    lines += [
+        "///|",
+        "/// Butterfly constants cos(2πk/r) and sin(2πk/r) for radices 3, 5 and 7,",
+        "/// correctly rounded.",
+    ]
+    for r, ks in ((3, (1,)), (5, (1, 2)), (7, (1, 2, 3))):
+        for k in ks:
+            c = mp.cos(2 * mp.pi * k / r)
+            si = mp.sin(2 * mp.pi * k / r)
+            lines.append(f"pub let c{r}_{k} : Double = {float(c)!r}")
+            lines.append("")
+            lines.append("///|")
+            lines.append(f"pub let s{r}_{k} : Double = {float(si)!r}")
+            lines.append("")
+            lines.append("///|")
+    lines.pop()
     OUT.write_text("\n".join(lines))
     print("wrote", OUT.relative_to(ROOT))
 

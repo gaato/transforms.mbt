@@ -569,8 +569,12 @@ pub fn istft(
   guard spectrogram.bins == config.bins() else {
     raise @fft.ShapeMismatch(expected=config.bins(), got=spectrogram.bins)
   }
+  if length is Some(n) && n < 0 {
+    raise @fft.InvalidParameter(name="length", reason="negative: \{n}")
+  }
   check_nola(config)
   let frames = spectrogram.frames
+
   let total = if frames == 0 {
     0
   } else {
@@ -593,6 +597,7 @@ pub fn istft(
     Some(n) => n
     None => if total > 2 * b { total - 2 * b } else { 0 }
   }
+
   FixedArray::makei(len, i => {
     let k = b + i
     if k < total {

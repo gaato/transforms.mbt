@@ -59,3 +59,19 @@ fn check_istft(
     fail("relative gap \{gap}")
   }
 }
+
+///|
+test "a negative istft length raises" {
+  let config = @stft.StftConfig::scipy(segment=16)
+  let s = @stft.stft(signal()[:], config)
+  let refused = try {
+    ignore(@stft.istft(s, config, length=-1))
+    None
+  } catch {
+    e => Some(e)
+  }
+  debug_inspect(
+    refused,
+    content="Some(InvalidParameter(name=\"length\", reason=\"negative: -1\"))",
+  )
+}

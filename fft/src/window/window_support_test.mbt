@@ -33,3 +33,34 @@ test "overlap sums and COLA follow SciPy" {
   assert_true(sq[0] == 1.0 && sq[2] == 0.5)
   assert_true((sq[1] - 0.75).abs() < 1.0e-15 && (sq[3] - 0.75).abs() < 1.0e-15)
 }
+
+///|
+test "bad parameters raise at every length" {
+  let raised = (w : @window.Window, len : Int32) => {
+    try {
+      ignore(@window.make(w, len, Symmetric))
+      None
+    } catch {
+      e => Some(e)
+    }
+  }
+  debug_inspect(
+    raised(Tukey(alpha=0.0 / 0.0), 8),
+    content="Some(InvalidParameter(name=\"window\", reason=\"Tukey alpha is NaN\"))",
+  )
+  debug_inspect(
+    raised(Kaiser(beta=1.0e9), 1),
+    content=(
+      #|Some(
+      #|  InvalidParameter(
+      #|    name="window",
+      #|    reason="Kaiser beta 1000000000 not within ±700",
+      #|  ),
+      #|)
+    ),
+  )
+  debug_inspect(
+    raised(Gaussian(std=-1.0), 1),
+    content="Some(InvalidParameter(name=\"window\", reason=\"Gaussian std -1 not positive\"))",
+  )
+}

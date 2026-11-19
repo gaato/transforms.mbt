@@ -32,3 +32,54 @@ test "a bad argument is matched by constructor and name" {
     fail("expected InvalidParameter on x, got \{@debug.to_string(e)}")
   }
 }
+
+///|
+test "misuse found in review raises at the call" {
+  let x = FixedArray::make(20, 1.0)
+  debug_inspect(
+    raised(() => ignore(@fft.fftn(x[:], [2, 2][:]))),
+    content="Some(ShapeMismatch(expected=8, got=20))",
+  )
+  debug_inspect(
+    raised(() => ignore(@fft.ifftn(x[:], [2, 2][:]))),
+    content="Some(ShapeMismatch(expected=8, got=20))",
+  )
+  debug_inspect(
+    raised(() => ignore(@fft.fftfreq(-3))),
+    content="Some(InvalidLength(-3))",
+  )
+  debug_inspect(
+    raised(() => ignore(@fft.rfftfreq(4, d=0.0))),
+    content="Some(InvalidParameter(name=\"d\", reason=\"not finite and nonzero: 0\"))",
+  )
+  debug_inspect(
+    raised(() => ignore(@fft.view(x, @fft.tuple_codec, offset=-1))),
+    content="Some(InvalidParameter(name=\"offset\", reason=\"negative: -1\"))",
+  )
+  debug_inspect(
+    raised(() => ignore(@fft.view(x, @fft.tuple_codec, len=-1))),
+    content="Some(InvalidParameter(name=\"len\", reason=\"negative: -1\"))",
+  )
+  debug_inspect(
+    raised(() => ignore(@fft.irfft([1.0, 0.0, 2.0][:]))),
+    content=(
+      #|Some(
+      #|  InvalidParameter(
+      #|    name="x",
+      #|    reason="interleaved complex values of odd length 3",
+      #|  ),
+      #|)
+    ),
+  )
+  debug_inspect(
+    raised(() => ignore(@fft.fftshift([1.0, 2.0, 3.0][:], interleaved=true))),
+    content=(
+      #|Some(
+      #|  InvalidParameter(
+      #|    name="x",
+      #|    reason="interleaved complex values of odd length 3",
+      #|  ),
+      #|)
+    ),
+  )
+}

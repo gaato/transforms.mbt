@@ -51,7 +51,7 @@ pub fn fftn(
   norm~ : Norm = Backward,
 ) -> FixedArray[Double] raise FftError {
   let plan = NdPlan::new(shape, axes?)
-  let buf = FixedArray::makei(x.length(), i => x[i])
+  let buf = exact_copy(x, shape)
   plan.forward(buf, norm~)
   buf
 }
@@ -64,7 +64,7 @@ pub fn ifftn(
   norm~ : Norm = Backward,
 ) -> FixedArray[Double] raise FftError {
   let plan = NdPlan::new(shape, axes?)
-  let buf = FixedArray::makei(x.length(), i => x[i])
+  let buf = exact_copy(x, shape)
   plan.inverse(buf, norm~)
   buf
 }
@@ -191,6 +191,21 @@ fn NdPlan::run(
       }
     }
   }
+}
+
+///|
+/// A copy of interleaved complex values that must fill `shape` exactly: a
+/// longer buffer is a mistake for a one-shot call (`NdPlan` transforms the
+/// front of a longer one in place).
+fn exact_copy(
+  x : ArrayView[Double],
+  shape : ArrayView[Int32],
+) -> FixedArray[Double] raise FftError {
+  let needed = 2 * product(shape)
+  guard x.length() == needed else {
+    raise ShapeMismatch(expected=needed, got=x.length())
+  }
+  FixedArray::makei(needed, i => x[i])
 }
 
 ///|

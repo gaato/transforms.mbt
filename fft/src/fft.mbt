@@ -379,6 +379,7 @@ pub fn irfft(
   n? : Int32,
   norm~ : Norm = Backward,
 ) -> FixedArray[Double] raise FftError {
+  check_interleaved("x", x)
   let n = match n {
     Some(n) => n
     None => 2 * (x.length() / 2 - 1)

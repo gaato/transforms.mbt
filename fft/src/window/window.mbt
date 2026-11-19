@@ -34,6 +34,7 @@ pub fn make(
   symmetry : Symmetry,
 ) -> FixedArray[Double] raise @fft.FftError {
   guard len >= 1 else { raise @fft.InvalidLength(len) }
+  check_parameters(window)
   // SciPy returns [1] for one point before extending a periodic window.
   if len == 1 {
     return [1.0]
@@ -90,11 +91,38 @@ pub fn cola_error(
 }
 
 ///|
-/// The symmetric window of length m ≥ 1, as SciPy defines it.
-fn symmetric(
-  window : Window,
-  m : Int32,
-) -> FixedArray[Double] raise @fft.FftError {
+/// Every window's parameters, checked before any length is looked at, so
+/// a bad parameter raises at every length (SciPy's one-point shortcut
+/// would otherwise hide it).
+fn check_parameters(window : Window) -> Unit raise @fft.FftError {
+  match window {
+    Kaiser(beta~) =>
+      if !(beta.abs() <= 700.0) {
+        raise @fft.InvalidParameter(
+          name="window",
+          reason="Kaiser beta \{beta} not within ±700",
+        )
+      }
+    // At most 0 and at least 1 are SciPy's rectangular and Hann windows.
+    Tukey(alpha~) =>
+      if alpha != alpha {
+        raise @fft.InvalidParameter(name="window", reason="Tukey alpha is NaN")
+      }
+    Gaussian(std~) =>
+      if !(std > 0.0) {
+        raise @fft.InvalidParameter(
+          name="window",
+          reason="Gaussian std \{std} not positive",
+        )
+      }
+    _ => ()
+  }
+}
+
+///|
+/// The symmetric window of length m ≥ 1, as SciPy defines it; the
+/// parameters are already checked.
+fn symmetric(window : Window, m : Int32) -> FixedArray[Double] {
   if m == 1 {
     return [1.0]
   }
@@ -129,12 +157,6 @@ fn symmetric(
         s
       })
     Kaiser(beta~) => {
-      guard beta.abs() <= 700.0 else {
-        raise @fft.InvalidParameter(
-          name="window",
-          reason="Kaiser beta \{beta} beyond 700",
-        )
-      }
       let alpha = (m - 1).to_double() / 2.0
       let denominator = bessel_i0(beta)
       FixedArray::makei(m, n => {
@@ -167,12 +189,6 @@ fn symmetric(
       })
     }
     Gaussian(std~) => {
-      guard std > 0.0 else {
-        raise @fft.InvalidParameter(
-          name="window",
-          reason="Gaussian std \{std} not positive",
-        )
-      }
       let centre = (m - 1).to_double() / 2.0
       FixedArray::makei(m, n => {
         let x = n.to_double() - centre

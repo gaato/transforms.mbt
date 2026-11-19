@@ -8,11 +8,11 @@ import {
 // Values
 pub fn fft(ArrayView[Double], n? : Int32, norm? : Norm) -> FixedArray[Double] raise FftError
 
-pub fn fftfreq(Int32, d? : Double) -> FixedArray[Double]
+pub fn fftfreq(Int32, d? : Double) -> FixedArray[Double] raise FftError
 
 pub fn fftn(ArrayView[Double], ArrayView[Int32], axes? : ArrayView[Int32], norm? : Norm) -> FixedArray[Double] raise FftError
 
-pub fn fftshift(ArrayView[Double], interleaved? : Bool) -> FixedArray[Double]
+pub fn fftshift(ArrayView[Double], interleaved? : Bool) -> FixedArray[Double] raise FftError
 
 pub fn[C] from_array(ArrayView[C], ComplexCodec[C]) -> FixedArray[Double]
 
@@ -20,7 +20,7 @@ pub fn ifft(ArrayView[Double], n? : Int32, norm? : Norm) -> FixedArray[Double] r
 
 pub fn ifftn(ArrayView[Double], ArrayView[Int32], axes? : ArrayView[Int32], norm? : Norm) -> FixedArray[Double] raise FftError
 
-pub fn ifftshift(ArrayView[Double], interleaved? : Bool) -> FixedArray[Double]
+pub fn ifftshift(ArrayView[Double], interleaved? : Bool) -> FixedArray[Double] raise FftError
 
 pub fn irfft(ArrayView[Double], n? : Int32, norm? : Norm) -> FixedArray[Double] raise FftError
 
@@ -30,7 +30,7 @@ pub fn next_fast_len(Int32, real? : Bool) -> Int32
 
 pub fn rfft(ArrayView[Double], n? : Int32, norm? : Norm) -> FixedArray[Double] raise FftError
 
-pub fn rfftfreq(Int32, d? : Double) -> FixedArray[Double]
+pub fn rfftfreq(Int32, d? : Double) -> FixedArray[Double] raise FftError
 
 pub fn rfftn(ArrayView[Double], ArrayView[Int32], axes? : ArrayView[Int32], norm? : Norm) -> FixedArray[Double] raise FftError
 

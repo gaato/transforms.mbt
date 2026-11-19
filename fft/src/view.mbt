@@ -37,11 +37,19 @@ pub fn[C] view(
   offset~ : Int32 = 0,
   len? : Int32,
 ) -> ComplexView[C] raise FftError {
+  guard offset >= 0 else {
+    raise InvalidParameter(name="offset", reason="negative: \{offset}")
+  }
   let len = match len {
-    Some(len) => len
+    Some(len) => {
+      guard len >= 0 else {
+        raise InvalidParameter(name="len", reason="negative: \{len}")
+      }
+      len
+    }
     None => buf.length() / 2 - offset
   }
-  if offset < 0 || len < 0 || 2 * (offset + len) > buf.length() {
+  if len < 0 || 2 * (offset + len) > buf.length() {
     raise BufferTooShort(needed=2 * (offset + len), got=buf.length())
   }
   { buf, offset, len, codec, }

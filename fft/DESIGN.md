@@ -127,7 +127,18 @@ parallel use.
   and puts an adapter in a small bridge package when neither side should
   depend on the other. This module stays core-only, so a bridge is the
   expected shape once the RFC defines the capability. A Luna-Flow
-  `Complex[Double]` codec is a few lines a caller can write today.
+  `Complex[Double]` codec is a few lines a caller can write today: its
+  struct is `pub(all)` with `re` and `im`, and its `float_backend.pack`
+  uses the same interleaved layout. (Checked against luna-complex 0.3.2
+  and linear-algebra 0.5.3.)
+- Where the conventions differ, on purpose. Luna-Flow returns
+  `Result` with a struct of a kind and a message, and avoids `suberror`;
+  this module raises, as gaato/stats and MoonBit's core do, and a bridge
+  turns a call into a `Result` with one `try`. The idea it shares is that
+  the kind (here the constructor and its numeric fields) is what callers
+  branch on, and the text may change. Luna-Flow also rejects a bundled
+  `Real` trait; this module's `Real` lives in `internal/kernel`, so the
+  question only arises if the `Float` API is published.
 
 ## Contracts shared with gaato/codecs
 
@@ -135,6 +146,16 @@ parallel use.
   `last_consumed`, `last_produced`, `reset`) as methods. There is no shared
   `Stream` trait: codecs drive plans frame by frame and would not use one,
   and a trait can be added later without breaking callers.
+- A stream that writes whole units (`StftStream`, whole frames) follows
+  gaato/codec_image, which writes whole rows: `NeedMoreOutput` means the
+  next unit does not fit, and `room_needed` says how many values it takes,
+  so a caller cannot spin on too small a slice. The other streams write
+  sample by sample and progress with any room.
+- Errors stick (codecs' rule 4): once `IstftStream` raises, every later
+  call raises the same error, consuming and writing nothing, until
+  `reset`. The convolution streams and `StftStream` cannot fail once
+  built. There is no `memory_usage`: the codecs bound memory against
+  untrusted input, and here memory is fixed by the configuration.
 - Unlike the codecs, which raise only for malformed input and abort on
   misuse, this module raises `FftError` for misuse too (a bad length,
   stride or parameter), as NumPy and SciPy do: in numerical code the
@@ -145,7 +166,15 @@ parallel use.
   `mdct.Scale` stays `Orthonormal` and `Unscaled`: a codec's constant factor
   folds into its window.
 - Result types whose storage order is an implementation choice
-  (`Spectrogram`) hide their data behind `at` and explicit copies.
+  (`Spectrogram`) hide their data behind `at` and explicit copies, and
+  can be built (`from_frames`, `from_bin_major`) and written (`set`), so a
+  masked or denoised spectrogram can be inverted. A spectrogram records
+  its fft_len and whether it is one-sided: the two kinds can have the same
+  number of bins and invert differently (`istft`, `istft_complex`).
+- `FftError`'s constructors are the contract (`InvalidParameter` with the
+  argument's name, `InvalidAxis`, `InvalidDimension`, `ShapeMismatch`);
+  the `reason` text is for people. Every check runs at the entry of a call:
+  the passes skip bounds checks and rely on them.
 
 ## Status
 
@@ -163,8 +192,8 @@ conditioning: x·I1/I0 ≈ β amplifies the rounding of its argument) and Tukey
 kernel has its own cosh and arccosh; `Window` is `#non_exhaustive`, so it
 can return without breaking callers.
 
-`stft` is implemented end to end: `stft`, `stft_complex`, `istft` and both
-streams. Writing it changed the configuration: SciPy and librosa differ in
+`stft` is implemented end to end: `stft`, `stft_complex`, `istft`,
+`istft_complex` and both streams. Writing it changed the configuration: SciPy and librosa differ in
 where the window sits in an FFT frame (start, zero-padded after; or
 centred) and in how far the signal is extended (half the window; or half
 of fft_len), so `center : Bool` became `placement` (`Start`, `Centered`)
@@ -172,7 +201,8 @@ and `boundary` (samples per end); librosa's default hop is win_len/4. Tests
 against SciPy's `stft`/`istft` and librosa's `stft`/`istft`
 (`scripts/gen_fft_stft_tests.py`: both presets, a zero-padded FFT, PSD
 scaling, every padding mode, an odd fft_len, the inverse with and without
-`length`) agree to 6.8e-16 of the largest magnitude; they allow 2e-15. The
+`length`, complex samples two-sided both ways) agree to 6.8e-16 of the
+largest magnitude; they allow 2e-15. The
 streams give the same bits as the one-shot functions for input split into
 1, 7, 16 or all samples and output room of one frame, 3.5 frames or more,
 including signals shorter than the boundary and the empty signal.
@@ -211,7 +241,8 @@ is provisional until measured.
 
 `rfftn` and `irfftn` follow NumPy (a real transform along the last of
 the axes, complex along the rest); tests check them against `fftn` and as
-each other's inverse. No body in the module is a todo any more. 
+each other's inverse. No body in the module is a todo any more.
+
 
 Speed (`bench/src/speed`, `moon bench --release`, CPU 4, against NumPy's
 pocketfft from `scripts/bench_fft_numpy.py` on the same core), as the ratio

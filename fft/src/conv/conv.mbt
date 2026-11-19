@@ -11,6 +11,7 @@ pub(all) enum Mode {
 }
 
 ///|
+#non_exhaustive
 #derive(Eq, Debug)
 pub(all) enum Method {
   /// Direct below a size measured as the crossover, FFT above.

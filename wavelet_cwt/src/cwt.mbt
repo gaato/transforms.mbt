@@ -1,5 +1,6 @@
 ///|
 /// Every error of this module.
+#non_exhaustive
 #derive(Debug)
 pub(all) suberror CwtError {
   InvalidLength(Int32)
@@ -15,6 +16,7 @@ pub(all) suberror CwtError {
 /// The continuous wavelets of PyWavelets, and the analytic wavelets of
 /// MATLAB's `cwt`. Parameters are explicit; PyWavelets' string names
 /// ("cmor1.5-1.0") map with `ContinuousWavelet::named`.
+#non_exhaustive
 #derive(Eq, Debug)
 pub(all) enum ContinuousWavelet {
   /// Derivatives of a Gaussian, order 1 … 8 (gaus1 … gaus8).
@@ -125,6 +127,7 @@ pub fn geometric_scales(
 }
 
 ///|
+#non_exhaustive
 #derive(Eq, Debug)
 pub(all) enum Method {
   /// Direct convolution with the sampled wavelet.
@@ -136,6 +139,7 @@ pub(all) enum Method {
 ///|
 /// How coefficients are normalised across scales. Libraries differ, so it
 /// is explicit; `pywavelets` reproduces `pywt.cwt`.
+#non_exhaustive
 #derive(Eq, Debug)
 pub(all) enum Normalization {
   /// 1/s: a sinusoid gives the same peak magnitude at every scale (MATLAB).
@@ -147,12 +151,30 @@ pub(all) enum Normalization {
 }
 
 ///|
-/// Scales × time of interleaved complex coefficients, scale-major.
-pub struct Scalogram {
+/// Scales × time of complex coefficients. The storage order is not part of
+/// the API: read with `at`.
+struct Scalogram {
   scales : FixedArray[Double]
   frequencies : FixedArray[Double]
   len : Int32
   data : FixedArray[Double]
+}
+
+///|
+pub fn Scalogram::scales(self : Scalogram) -> ArrayView[Double] {
+  self.scales[:]
+}
+
+///|
+/// The frequency each scale reads as, in cycles per unit time.
+pub fn Scalogram::frequencies(self : Scalogram) -> ArrayView[Double] {
+  self.frequencies[:]
+}
+
+///|
+/// Samples per scale.
+pub fn Scalogram::length(self : Scalogram) -> Int32 {
+  self.len
 }
 
 ///|

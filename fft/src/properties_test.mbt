@@ -83,8 +83,7 @@ test "strided and N-D transforms equal transforms of the gathered lines" {
   let x = FixedArray::makei(2 * total, i => {
     ((i * 7 + 1) % 23).to_double() / 8.0 - 1.0
   })
-  let y = x.copy()
-  @fft.fftn(y, shape[:])
+  let y = @fft.fftn(x[:], shape[:])
   // The DFT along each axis in turn, by explicit gathering.
   let z = x.copy()
   let strides = [20, 5, 1]
@@ -108,8 +107,8 @@ test "strided and N-D transforms equal transforms of the gathered lines" {
     }
   }
   assert_true(max_abs_diff(y, z) == 0.0)
-  @fft.ifftn(y, shape[:])
-  assert_true(max_abs_diff(x, y) < 1.0e-14)
+  let back = @fft.ifftn(y[:], shape[:])
+  assert_true(max_abs_diff(x, back) < 1.0e-14)
 }
 
 ///|

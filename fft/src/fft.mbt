@@ -12,6 +12,7 @@ pub(all) enum Norm {
 ///|
 /// Every error of this module. Checks run when a plan is built and when a
 /// call starts, never inside the kernels.
+#non_exhaustive
 #derive(Debug)
 pub(all) suberror FftError {
   /// A transform length below 1.

@@ -22,6 +22,7 @@ pub(all) enum Symmetry {
   Periodic
 }
 
+#non_exhaustive
 #derive(Eq, @debug.Debug)
 pub(all) enum Window {
   Rectangular

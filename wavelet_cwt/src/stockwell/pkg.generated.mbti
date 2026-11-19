@@ -13,11 +13,10 @@ pub fn stockwell(ArrayView[Double], min_freq? : Int32, max_freq? : Int32, gamma?
 // Errors
 
 // Types and methods
-pub struct StockwellSpectrum {
-  frequencies : FixedArray[Int32]
-  len : Int32
-  data : FixedArray[Double]
-}
+type StockwellSpectrum
+pub fn StockwellSpectrum::at(Self, Int32, Int32) -> (Double, Double)
+pub fn StockwellSpectrum::frequencies(Self) -> ArrayView[Int32]
+pub fn StockwellSpectrum::length(Self) -> Int32
 
 // Type aliases
 

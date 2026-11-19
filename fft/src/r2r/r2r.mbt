@@ -117,16 +117,16 @@ pub fn idst(
 }
 
 ///|
-/// A transform over some axes of a row-major array, in place, as
+/// A transform over some axes of a row-major array, in a new array, as
 /// `scipy.fft.dctn` and `dstn` (with `transform.inverse()` for the inverses).
 pub fn transform_n(
-  buf : FixedArray[Double],
+  x : ArrayView[Double],
   shape : ArrayView[Int32],
   transform : Transform,
   axes? : ArrayView[Int32],
   norm~ : @fft.Norm = Backward,
   orthogonalize? : Bool,
-) -> Unit raise @fft.FftError {
-  ignore((buf, shape, transform, axes, norm, orthogonalize))
+) -> FixedArray[Double] raise @fft.FftError {
+  ignore((x, shape, transform, axes, norm, orthogonalize))
   ...
 }

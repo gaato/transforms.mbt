@@ -11,6 +11,7 @@ pub(all) enum Symmetry {
 ///|
 /// The general-purpose windows, with SciPy's definitions. Windows tied to
 /// one format (Vorbis's power-sine) belong to that format's codec.
+#non_exhaustive
 #derive(Eq, Debug)
 pub(all) enum Window {
   Rectangular

@@ -1,5 +1,6 @@
 ///|
 /// Every error of this module.
+#non_exhaustive
 #derive(Debug)
 pub(all) suberror WaveletError {
   /// A name PyWavelets does not know, or an order outside a family.
@@ -15,6 +16,7 @@ pub(all) suberror WaveletError {
 
 ///|
 /// The discrete families of PyWavelets, with their orders.
+#non_exhaustive
 #derive(Eq, Debug)
 pub(all) enum Family {
   Haar
@@ -116,6 +118,7 @@ pub fn Wavelet::wavefun(
 /// How a signal is extended past its ends. Names describe the result and
 /// are the same in every module of this repository; PyWavelets' and
 /// numpy.pad's names are given where they differ.
+#non_exhaustive
 #derive(Eq, Debug)
 pub(all) enum Mode {
   /// … 0 0 | x0 x1 … xn-1 | 0 0 … (pywt "zero")
@@ -371,6 +374,7 @@ pub fn waverecn(
 
 ///|
 /// How coefficients below a threshold are shrunk (`pywt.threshold`).
+#non_exhaustive
 #derive(Eq, Debug)
 pub(all) enum Thresholding {
   Soft

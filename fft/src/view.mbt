@@ -18,7 +18,9 @@ pub let tuple_codec : ComplexCodec[(Double, Double)] = {
 
 ///|
 /// Interleaved complex values seen as a caller's type, without copying.
-/// For moving values in and out; heavy loops belong on the array.
+/// For moving values in and out at a boundary. Every `v[k]` calls the
+/// codec's functions, which Wasm backends do not inline: loops over many
+/// values belong on the interleaved array itself.
 struct ComplexView[C] {
   buf : FixedArray[Double]
   offset : Int32

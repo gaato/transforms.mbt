@@ -15,7 +15,7 @@ pub fn idct(ArrayView[Double], n? : Int32, kind? : Kind, norm? : @fft.Norm, orth
 
 pub fn idst(ArrayView[Double], n? : Int32, kind? : Kind, norm? : @fft.Norm, orthogonalize? : Bool) -> FixedArray[Double] raise @fft.FftError
 
-pub fn transform_n(FixedArray[Double], ArrayView[Int32], Transform, axes? : ArrayView[Int32], norm? : @fft.Norm, orthogonalize? : Bool) -> Unit raise @fft.FftError
+pub fn transform_n(ArrayView[Double], ArrayView[Int32], Transform, axes? : ArrayView[Int32], norm? : @fft.Norm, orthogonalize? : Bool) -> FixedArray[Double] raise @fft.FftError
 
 // Errors
 

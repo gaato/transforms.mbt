@@ -10,7 +10,7 @@ pub fn fft(ArrayView[Double], n? : Int32, norm? : Norm) -> FixedArray[Double] ra
 
 pub fn fftfreq(Int32, d? : Double) -> FixedArray[Double]
 
-pub fn fftn(FixedArray[Double], ArrayView[Int32], axes? : ArrayView[Int32], norm? : Norm) -> Unit raise FftError
+pub fn fftn(ArrayView[Double], ArrayView[Int32], axes? : ArrayView[Int32], norm? : Norm) -> FixedArray[Double] raise FftError
 
 pub fn fftshift(ArrayView[Double], interleaved? : Bool) -> FixedArray[Double]
 
@@ -18,7 +18,7 @@ pub fn[C] from_array(ArrayView[C], ComplexCodec[C]) -> FixedArray[Double]
 
 pub fn ifft(ArrayView[Double], n? : Int32, norm? : Norm) -> FixedArray[Double] raise FftError
 
-pub fn ifftn(FixedArray[Double], ArrayView[Int32], axes? : ArrayView[Int32], norm? : Norm) -> Unit raise FftError
+pub fn ifftn(ArrayView[Double], ArrayView[Int32], axes? : ArrayView[Int32], norm? : Norm) -> FixedArray[Double] raise FftError
 
 pub fn ifftshift(ArrayView[Double], interleaved? : Bool) -> FixedArray[Double]
 
@@ -41,6 +41,7 @@ pub let tuple_codec : ComplexCodec[(Double, Double)]
 pub fn[C] view(FixedArray[Double], ComplexCodec[C], offset? : Int32, len? : Int32) -> ComplexView[C] raise FftError
 
 // Errors
+#non_exhaustive
 #derive(@debug.Debug)
 pub(all) suberror FftError {
   InvalidLength(Int32)

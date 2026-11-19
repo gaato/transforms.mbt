@@ -94,6 +94,9 @@ parallel use.
   2003, 4096, 15015 = 3·5·7·11·13, 2¹⁶ (sampled bins), covering every pass
   and Bluestein; inverse and real transforms on subsets.
 - Properties: inverse round trip, Parseval, linearity.
+- Streams: the same input split into pieces of 1, 16 and arbitrary
+  samples gives the same output as one call, as the codecs'
+  `decode_in_pieces` checks.
 - Backends: one test hashes the bit patterns of many outputs and expects a
   fixed value on wasm-gc, js, native and wasm; it passes on all four
   (x86-64). A C compiler that contracts a·b + c into a fused multiply-add
@@ -105,10 +108,16 @@ parallel use.
 
 ## Consumers and Luna-Flow
 
-- gaato/stats: periodograms, exact rank-test nulls by convolution,
-  inversion of characteristic functions.
-- Chebyshev and Clenshaw–Curtis quadrature (DCT-I).
-- gaato/codecs audio (MDCT, windows).
+- gaato/stats, the first expected user: periodograms, exact rank-test
+  nulls by convolution, inversion of characteristic functions.
+- Chebyshev and Clenshaw–Curtis quadrature: the real users of `r2r`
+  (DCT-I).
+- gaato/codecs, only for lossy audio (AAC, Vorbis, Opus CELT, MP3): `mdct`
+  and `window`, one call per frame, within the formats' error bounds. No
+  audio codec is planned yet. Images do not use this module: JPEG's 8×8
+  transforms must match libjpeg's integer steps bit for bit, and WebP,
+  AVIF and HEIC specify integer transforms; so `r2r` has no 8×8 special
+  case. Byte-stream compression uses no transforms.
 - Luna-Flow: calculus-numerical's architecture RFC lists "Fourier series
   and the boundary with the FFT ecosystem" as a follow-up and treats the FFT
   as outside Luna-Flow. Its integration guide (linear-algebra
@@ -117,6 +126,24 @@ parallel use.
   depend on the other. This module stays core-only, so a bridge is the
   expected shape once the RFC defines the capability. A Luna-Flow
   `Complex[Double]` codec is a few lines a caller can write today.
+
+## Contracts shared with gaato/codecs
+
+- Streaming types follow the codecs' `step` rules (`Status`,
+  `last_consumed`, `last_produced`, `reset`) as methods. There is no shared
+  `Stream` trait: codecs drive plans frame by frame and would not use one,
+  and a trait can be added later without breaking callers.
+- Unlike the codecs, which raise only for malformed input and abort on
+  misuse, this module raises `FftError` for misuse too (a bad length,
+  stride or parameter), as NumPy and SciPy do: in numerical code the
+  arguments are often computed, and a caller can recover.
+- Enums that may grow (`Window`, `Padding`, `Scaling`, `conv.Method`,
+  `FftError`) are `#non_exhaustive`; closed sets (`Norm`, `Status`,
+  `conv.Mode`, `r2r.Kind`, `Transform`, `Symmetry`, `mdct.Scale`) are not.
+  `mdct.Scale` stays `Orthonormal` and `Unscaled`: a codec's constant factor
+  folds into its window.
+- Result types whose storage order is an implementation choice
+  (`Spectrogram`) hide their data behind `at` and explicit copies.
 
 ## Status
 
@@ -128,14 +155,14 @@ helpers, `next_fast_len`, the complex views and the stream resets.
 Still `...`: `rfftn`, `irfftn` and the packages `r2r`, `mdct`, `window`,
 `stft` and `conv`. Not measured yet: speed.
 
+Next: `window` → `RealPlan` → `stft` end to end, streams included, before
+the types of the outer packages are taken as settled; only compilation has
+checked them so far.
+
 ## Open decisions
 
-- MDCT scaling: `Orthonormal` and `Unscaled` only, or also the conventions
-  of specific codecs (Vorbis, AAC, FFmpeg).
-- A shared `Stream` trait over the streaming types, like codecs' `Decode`,
-  or methods only.
-- Spectrogram layout: frame-major (stream-friendly, chosen) with
-  `to_bin_major`, or bin-major like SciPy and librosa.
+- Spectrogram storage: frame-major suits streams, bin-major matches SciPy
+  and librosa; hidden, so it can be decided by measurement.
 - When to publish the `Float` API.
 - The Bluestein threshold (now 100), dedicated radix-5 and radix-7 passes,
   and dedicated passes for odd real lengths: all from speed measurements.

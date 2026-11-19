@@ -6,7 +6,7 @@ This page fixes what they share; each module's `DESIGN.md` covers the rest.
 | Module | Depends on | Contents |
 |---|---|---|
 | `gaato/fft` | core | FFT, real FFT, DCT/DST I–IV, MDCT, windows, STFT, FFT convolution |
-| `gaato/wavelet` | core | discrete wavelets: families, DWT, multilevel, stationary, MRA, N-D, packets, lifting |
+| `gaato/wavelet` | core | discrete wavelets: families, DWT, multilevel, stationary, MRA, N-D, packets |
 | `gaato/wavelet_cwt` | core, `gaato/fft` | continuous wavelet transform, Stockwell transform |
 
 ## Shared conventions
@@ -29,9 +29,14 @@ This page fixes what they share; each module's `DESIGN.md` covers the rest.
   is `Edge` and numpy's "constant" is `Zero`; the enums document each
   mapping.
 - Each module has one error type, raised when a plan or call starts and
-  never inside a kernel.
+  never inside a kernel. Misuse raises too, as in NumPy, unlike gaato/codecs
+  (which aborts on misuse).
+- Enums that may grow are `#non_exhaustive`, so adding a variant after
+  publishing breaks no caller; closed sets stay exhaustive.
+- Results whose storage order is an implementation choice hide their data.
 - Streaming types follow the `step` contract of gaato/codecs (`Status`,
-  `last_consumed`, `last_produced`, `reset`), over samples.
+  `last_consumed`, `last_produced`, `reset`), over samples, with the same
+  piecewise tests.
 - Results are checked against a high-precision oracle (mpmath) generated
   into tests, and against the reference library for conventions.
 - The same input gives the same bits on every backend: no backend `sin`,

@@ -5,12 +5,38 @@
 /// Fourier domain through gaato/fft, O(n² log n) for all frequencies.
 
 ///|
-/// Frequencies × time of interleaved complex values, frequency-major.
-pub struct StockwellSpectrum {
+/// Frequencies × time of complex values. The storage order is not part of
+/// the API: read with `at`.
+struct StockwellSpectrum {
   /// Frequency indices k (k / (n·sampling_period) in cycles per unit time).
   frequencies : FixedArray[Int32]
   len : Int32
   data : FixedArray[Double]
+}
+
+///|
+/// The frequency indices present.
+pub fn StockwellSpectrum::frequencies(
+  self : StockwellSpectrum,
+) -> ArrayView[Int32] {
+  self.frequencies[:]
+}
+
+///|
+/// Samples per frequency.
+pub fn StockwellSpectrum::length(self : StockwellSpectrum) -> Int32 {
+  self.len
+}
+
+///|
+/// The value at the i-th frequency present and time t, as (re, im).
+pub fn StockwellSpectrum::at(
+  self : StockwellSpectrum,
+  i : Int32,
+  t : Int32,
+) -> (Double, Double) {
+  ignore((self, i, t))
+  ...
 }
 
 ///|

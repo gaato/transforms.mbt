@@ -23,6 +23,7 @@ pub fn IstftStream::new(StftConfig) -> Self raise @fft.FftError
 pub fn IstftStream::reset(Self) -> Unit
 pub fn IstftStream::step(Self, ArrayView[Double], MutArrayView[Double], end~ : Bool) -> @fft.Status raise @fft.FftError
 
+#non_exhaustive
 #derive(Eq, @debug.Debug)
 pub(all) enum Padding {
   Zero
@@ -32,6 +33,7 @@ pub(all) enum Padding {
   Periodic
 }
 
+#non_exhaustive
 #derive(Eq, @debug.Debug)
 pub(all) enum Scaling {
   Unscaled
@@ -39,12 +41,10 @@ pub(all) enum Scaling {
   Psd(sample_rate~ : Double)
 }
 
-pub struct Spectrogram {
-  frames : Int32
-  bins : Int32
-  data : FixedArray[Double]
-}
+type Spectrogram
 pub fn Spectrogram::at(Self, Int32, Int32) -> (Double, Double)
+pub fn Spectrogram::bins(Self) -> Int32
+pub fn Spectrogram::frames(Self) -> Int32
 pub fn Spectrogram::to_bin_major(Self) -> FixedArray[Double]
 
 pub struct StftConfig {

@@ -21,6 +21,7 @@ pub fn icwt(Scalogram, ContinuousWavelet) -> FixedArray[Double] raise CwtError
 pub fn scale_to_frequency(ContinuousWavelet, Double, sampling_period? : Double) -> Double
 
 // Errors
+#non_exhaustive
 #derive(@debug.Debug)
 pub(all) suberror CwtError {
   InvalidLength(Int32)
@@ -30,6 +31,7 @@ pub(all) suberror CwtError {
 }
 
 // Types and methods
+#non_exhaustive
 #derive(Eq, @debug.Debug)
 pub(all) enum ContinuousWavelet {
   Gaussian(order~ : Int32)
@@ -50,12 +52,14 @@ pub fn ContinuousWavelet::psi(Self, Double) -> (Double, Double)
 pub fn ContinuousWavelet::psi_hat(Self, Double) -> (Double, Double)
 pub fn ContinuousWavelet::support(Self) -> (Double, Double)
 
+#non_exhaustive
 #derive(Eq, @debug.Debug)
 pub(all) enum Method {
   Convolution
   Fft
 }
 
+#non_exhaustive
 #derive(Eq, @debug.Debug)
 pub(all) enum Normalization {
   L1
@@ -63,13 +67,11 @@ pub(all) enum Normalization {
   PyWavelets
 }
 
-pub struct Scalogram {
-  scales : FixedArray[Double]
-  frequencies : FixedArray[Double]
-  len : Int32
-  data : FixedArray[Double]
-}
+type Scalogram
 pub fn Scalogram::at(Self, Int32, Int32) -> (Double, Double)
+pub fn Scalogram::frequencies(Self) -> ArrayView[Double]
+pub fn Scalogram::length(Self) -> Int32
+pub fn Scalogram::scales(Self) -> ArrayView[Double]
 
 // Type aliases
 

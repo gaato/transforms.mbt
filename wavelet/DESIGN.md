@@ -6,12 +6,14 @@ Discrete wavelets with PyWavelets' families and conventions: `Wavelet`
 (db1–38, sym2–20, coif1–17, bior/rbio, dmey, Haar, custom filters), `dwt` /
 `idwt`, `wavedec` / `waverec` (coarsest approximation first), `upcoef`,
 `swt` / `iswt`, `mra` / `imra`, `dwtn` / `wavedecn` on a row-major `Grid`,
-wavelet packets (`packet`), `threshold`, and the JPEG 2000 lifting
-transforms (`lifting`: integer LeGall 5/3, CDF 9/7).
+wavelet packets (`packet`) and `threshold`. CDF 5/3 and 9/7 are `bior2.2`
+and `bior4.4`; a lifting implementation may serve them inside `dwt`, with
+the filter bank's results, rather than as a separate API.
 
 Out of scope: choosing a denoising threshold (needs a noise estimate:
 statistics), best-basis search, continuous wavelets (`gaato/wavelet_cwt`),
-JPEG 2000's tiling, quantisation and code-blocks (a codec).
+and JPEG 2000's reversible integer 5/3 lifting with the rest of that
+format (T.800 fixes its integer steps bit for bit, so the codec owns it).
 
 ## Filters
 
@@ -32,6 +34,4 @@ moment conditions). dmey is a fixed FIR approximation with no closed form.
 
 - dmey: generate an equivalent approximation, or take PyWavelets' table
   (MIT, with attribution).
-- Whether `lifting` belongs here or in the JPEG 2000 codec. Here because
-  the 5/3 and 9/7 lifting steps are standard wavelets, not format details.
-- A streaming DWT for codecs.
+- A streaming DWT. No codec needs one now.

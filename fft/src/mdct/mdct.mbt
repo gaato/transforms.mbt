@@ -1,5 +1,6 @@
 ///|
-/// How an MDCT is scaled. Codecs disagree, so the choice is explicit.
+/// How an MDCT is scaled. Codecs disagree, so the choice is explicit; a
+/// codec's own constant factor folds into its window.
 #derive(Eq, Debug)
 pub(all) enum Scale {
   /// Forward and inverse both by √(2/n), so a window satisfying

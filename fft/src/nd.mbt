@@ -54,24 +54,31 @@ pub fn NdPlan::inverse(
 
 ///|
 /// The N-dimensional DFT of a row-major array of interleaved complex values
-/// with `shape`, in place.
+/// with `shape`, in a new array, as NumPy's `fftn`. `NdPlan` transforms in
+/// place.
 pub fn fftn(
-  buf : FixedArray[Double],
+  x : ArrayView[Double],
   shape : ArrayView[Int32],
   axes? : ArrayView[Int32],
   norm~ : Norm = Backward,
-) -> Unit raise FftError {
-  NdPlan::new(shape, axes?).forward(buf, norm~)
+) -> FixedArray[Double] raise FftError {
+  let plan = NdPlan::new(shape, axes?)
+  let buf = FixedArray::makei(x.length(), i => x[i])
+  plan.forward(buf, norm~)
+  buf
 }
 
 ///|
 pub fn ifftn(
-  buf : FixedArray[Double],
+  x : ArrayView[Double],
   shape : ArrayView[Int32],
   axes? : ArrayView[Int32],
   norm~ : Norm = Backward,
-) -> Unit raise FftError {
-  NdPlan::new(shape, axes?).inverse(buf, norm~)
+) -> FixedArray[Double] raise FftError {
+  let plan = NdPlan::new(shape, axes?)
+  let buf = FixedArray::makei(x.length(), i => x[i])
+  plan.inverse(buf, norm~)
+  buf
 }
 
 ///|

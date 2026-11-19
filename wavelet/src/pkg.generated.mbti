@@ -39,6 +39,7 @@ pub fn waverec(Decomposition, Wavelet, mode? : Mode) -> FixedArray[Double] raise
 pub fn waverecn(NdDecomposition, Wavelet, mode? : Mode, axes? : ArrayView[Int32]) -> Grid raise WaveletError
 
 // Errors
+#non_exhaustive
 #derive(@debug.Debug)
 pub(all) suberror WaveletError {
   UnknownWavelet(String)
@@ -55,6 +56,7 @@ pub struct Decomposition {
   signal_len : Int32
 }
 
+#non_exhaustive
 #derive(Eq, @debug.Debug)
 pub(all) enum Family {
   Haar
@@ -72,6 +74,7 @@ pub(all) struct Grid {
   data : FixedArray[Double]
 }
 
+#non_exhaustive
 #derive(Eq, @debug.Debug)
 pub(all) enum Mode {
   Zero
@@ -120,6 +123,7 @@ pub(all) enum Symmetry {
   Symmetric
 }
 
+#non_exhaustive
 #derive(Eq, @debug.Debug)
 pub(all) enum Thresholding {
   Soft

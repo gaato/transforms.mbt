@@ -2,6 +2,7 @@
 /// How the signal is extended at its ends when frames are centred. The
 /// names describe the result and match `gaato/wavelet`'s `Mode`; numpy.pad's
 /// (and so librosa's) names are given where they differ.
+#non_exhaustive
 #derive(Eq, Debug)
 pub(all) enum Padding {
   /// … 0 0 | x0 x1 … (numpy "constant")
@@ -18,6 +19,7 @@ pub(all) enum Padding {
 
 ///|
 /// How frames are scaled after the transform.
+#non_exhaustive
 #derive(Eq, Debug)
 pub(all) enum Scaling {
   Unscaled
@@ -92,12 +94,22 @@ pub fn StftConfig::librosa(
 }
 
 ///|
-/// Frames × frequency bins of interleaved complex values, frame-major so a
-/// stream can append frames.
-pub struct Spectrogram {
+/// Frames × frequency bins of complex values. The storage order is not
+/// part of the API: read with `at`, or copy out with `to_bin_major`.
+struct Spectrogram {
   frames : Int32
   bins : Int32
   data : FixedArray[Double]
+}
+
+///|
+pub fn Spectrogram::frames(self : Spectrogram) -> Int32 {
+  self.frames
+}
+
+///|
+pub fn Spectrogram::bins(self : Spectrogram) -> Int32 {
+  self.bins
 }
 
 ///|

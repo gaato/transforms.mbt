@@ -194,10 +194,24 @@ check. Against mpmath's direct sums the worst error is 0.47 ε·log₂ n (the
 tests allow 1.0), windows 2 ulp (allow 4); windowed overlap-add with either
 window returns the signal to 1e-14.
 
-Still `...`: `rfftn`, `irfftn` and the package `conv`. Not measured yet: speed.
+`conv` is implemented: `convolve`, `correlate` and their complex forms
+with SciPy's `full`/`same`/`valid` (same is the centred slice of n₁;
+valid starts at min(n₁, n₂) − 1, for either order; correlation is
+convolution with the reversed conjugate, also when swapped), direct or by
+FFT, `convolve_n` (as `fftconvolve`), and the overlap-add and overlap-save
+streams. The tests are exact: dyadic inputs make every sum exact in
+doubles, so `scripts/gen_fft_conv_tests.py` computes the results in
+integers and reads each mode's offset from SciPy. The direct method
+matches them bit for bit; the FFT method and both streams stay within
+0.28 ε·log₂ L·‖a‖‖b‖ (the tests allow 0.6). The streams process fixed
+blocks, so every split of the input gives the same bits. `Auto`'s
+crossover (direct up to 32 values in the shorter input or 4096 products)
+is provisional until measured.
 
-Next: `conv` the same way, before their types are taken
-as settled; only compilation has checked them so far.
+Still `...`: `rfftn` and `irfftn`. Not measured yet: speed.
+
+Next: `rfftn`/`irfftn`, then speed: the Bluestein threshold, dedicated
+radix-5/7 passes and the `Auto` crossover, measured on CPUs 4–5.
 
 ## Open decisions
 

@@ -20,6 +20,8 @@ pub fn correlate_complex(ArrayView[Double], ArrayView[Double], mode? : Mode, met
 // Errors
 
 // Types and methods
+type Fir
+
 #non_exhaustive
 #derive(Eq, @debug.Debug)
 pub(all) enum Method {

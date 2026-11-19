@@ -14,8 +14,24 @@ pub fn NdPlan::new(
   shape : ArrayView[Int32],
   axes? : ArrayView[Int32],
 ) -> NdPlan raise FftError {
-  ignore((shape, axes))
-  ...
+  guard shape.length() >= 1 else { raise InvalidShape("empty shape") }
+  for d in shape {
+    guard d >= 1 else { raise InvalidShape("dimension \{d} below 1") }
+  }
+  let axes = match axes {
+    Some(axes) => FixedArray::makei(axes.length(), i => axes[i])
+    None => FixedArray::makei(shape.length(), i => i)
+  }
+  for a in axes {
+    guard a >= 0 && a < shape.length() else {
+      raise InvalidShape("axis \{a} outside \{shape.length()} dimensions")
+    }
+  }
+  let plans = []
+  for a in axes {
+    plans.push(ComplexPlan::new(shape[a]))
+  }
+  { shape: FixedArray::makei(shape.length(), i => shape[i]), axes, plans, }
 }
 
 ///|
@@ -24,8 +40,7 @@ pub fn NdPlan::forward(
   buf : FixedArray[Double],
   norm~ : Norm = Backward,
 ) -> Unit raise FftError {
-  ignore((self, buf, norm))
-  ...
+  self.run(buf, norm, -1)
 }
 
 ///|
@@ -34,8 +49,7 @@ pub fn NdPlan::inverse(
   buf : FixedArray[Double],
   norm~ : Norm = Backward,
 ) -> Unit raise FftError {
-  ignore((self, buf, norm))
-  ...
+  self.run(buf, norm, 1)
 }
 
 ///|
@@ -47,8 +61,7 @@ pub fn fftn(
   axes? : ArrayView[Int32],
   norm~ : Norm = Backward,
 ) -> Unit raise FftError {
-  ignore((buf, shape, axes, norm))
-  ...
+  NdPlan::new(shape, axes?).forward(buf, norm~)
 }
 
 ///|
@@ -58,8 +71,7 @@ pub fn ifftn(
   axes? : ArrayView[Int32],
   norm~ : Norm = Backward,
 ) -> Unit raise FftError {
-  ignore((buf, shape, axes, norm))
-  ...
+  NdPlan::new(shape, axes?).inverse(buf, norm~)
 }
 
 ///|
@@ -85,4 +97,39 @@ pub fn irfftn(
 ) -> FixedArray[Double] raise FftError {
   ignore((x, shape, axes, norm))
   ...
+}
+
+///|
+fn NdPlan::run(
+  self : NdPlan,
+  buf : FixedArray[Double],
+  norm : Norm,
+  sign : Int32,
+) -> Unit raise FftError {
+  let mut total = 1
+  for d in self.shape {
+    total = total * d
+  }
+  guard buf.length() >= 2 * total else {
+    raise BufferTooShort(needed=2 * total, got=buf.length())
+  }
+  for i, a in self.axes {
+    let len = self.shape[a]
+    let mut inner = 1
+    for d in (a + 1)..<self.shape.length() {
+      inner = inner * self.shape[d]
+    }
+    let outer = total / (len * inner)
+    let plan = self.plans[i]
+    for o in 0..<outer {
+      for q in 0..<inner {
+        let offset = o * len * inner + q
+        if sign < 0 {
+          plan.forward(buf, offset~, stride=inner, norm~)
+        } else {
+          plan.inverse(buf, offset~, stride=inner, norm~)
+        }
+      }
+    }
+  }
 }

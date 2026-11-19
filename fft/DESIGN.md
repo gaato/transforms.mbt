@@ -64,10 +64,10 @@ Imports point one way: `kernel ← fft ← {r2r, window, conv}`,
 | Part | Choice | Why |
 |---|---|---|
 | Complex FFT | Stockham auto-sort, ping-ponging two buffers | no bit reversal; reads in order, which matters on wasm-gc and js |
-| Radices | 4, 2, 3, 5, 7, generic odd; 4 first | pocketfft's set; radix 4 is fastest for powers of two |
+| Radices | 4, 2, 3 specialised; 5, 7 and other odd radices through the generic O(r²) pass for now; 4 first | pocketfft's set; radix 4 is fastest for powers of two; dedicated 5 and 7 when measured |
 | Large prime factors | Bluestein above a measured threshold, convolution length `next_smooth(2n − 1)` | O(n log n) for every n |
 | Bluestein chirp | k² reduced modulo 2n in integers before rounding | πk²/n in floating point loses the phase for large k |
-| Twiddles | `cospi_sinpi(p, q)`: exact reduction to [0, 1/4], minimax polynomials from mpmath | accuracy and principle 8 |
+| Twiddles | `cospi_sinpi(p, q)`: exact integer reduction to an octant, one IEEE division to u in [0, 1/4], degree-6 polynomials in u² fitted with mpmath (`scripts/gen_fft_twiddle.py`) | accuracy and principle 8; Horner in doubles bottoms out near 1.2–1.5 ulp at any degree, measured 1.33 (sin) and 1.16 (cos) |
 | Real FFT, even n | complex FFT of n/2 plus a post-twiddle | smaller than dedicated real passes, about as fast |
 | Real FFT, odd n | complex FFT of n with zero imaginary parts | until a dedicated pass is measured to be worth it |
 | Strided and N-D | gather each line into contiguous scratch, transform, scatter | kernels never see a stride |
@@ -82,16 +82,24 @@ parallel use.
 
 ## Accuracy and verification
 
-- Oracle: mpmath DFT at 50 digits, generated into tests by a script.
+- Oracle: mpmath DFT at 40 digits, generated into tests by
+  `scripts/gen_fft_tests.py` (exact dyadic inputs, so only the expected
+  values are written out).
 - Conventions: NumPy and SciPy (pocketfft) for scaling, layout and every
   DCT/DST type; SciPy and librosa for the STFT presets.
-- Target: relative RMS error ≤ c·ε·log₂ n, with c set from pocketfft's
-  measured error.
-- Lengths: every n in 1–64, primes through Bluestein (101, 1009, 2003, …),
-  2¹⁶.
+- Measure: RMS error over the checked bins relative to ‖x‖ (the spectrum's
+  RMS by Parseval), in units of ε·log₂ n. Measured worst 0.29; NumPy's
+  pocketfft on the same cases 0.37. The tests allow 0.6, about twice ours.
+- Lengths: every n in 1–64 (all bins), and 100, 101, 127, 210, 1000, 1009,
+  2003, 4096, 15015 = 3·5·7·11·13, 2¹⁶ (sampled bins), covering every pass
+  and Bluestein; inverse and real transforms on subsets.
 - Properties: inverse round trip, Parseval, linearity.
-- Backends: a hash of the outputs is the same on wasm-gc, js, native and
-  wasm.
+- Backends: one test hashes the bit patterns of many outputs and expects a
+  fixed value on wasm-gc, js, native and wasm; it passes on all four
+  (x86-64). A C compiler that contracts a·b + c into a fused multiply-add
+  would break this on native; GCC does so by default where FMA is in the
+  base ISA (AArch64). To check on ARM, and to pin with
+  `-ffp-contract=off` if needed.
 - Speed: against pocketfft on native; against a naive DFT and across
   lengths on wasm-gc and js.
 
@@ -112,8 +120,13 @@ parallel use.
 
 ## Status
 
-Every public type and signature is in place; bodies are `...` except the
-complex views and the stream resets.
+Implemented and tested against the oracle: the kernel (twiddles,
+factorisation, Stockham passes, Bluestein), `ComplexPlan`, `RealPlan`,
+`NdPlan`, `fft`, `ifft`, `rfft`, `irfft`, `fftn`, `ifftn`, the frequency
+helpers, `next_fast_len`, the complex views and the stream resets.
+
+Still `...`: `rfftn`, `irfftn` and the packages `r2r`, `mdct`, `window`,
+`stft` and `conv`. Not measured yet: speed.
 
 ## Open decisions
 
@@ -124,5 +137,6 @@ complex views and the stream resets.
 - Spectrogram layout: frame-major (stream-friendly, chosen) with
   `to_bin_major`, or bin-major like SciPy and librosa.
 - When to publish the `Float` API.
-- The Bluestein threshold and whether odd real lengths get dedicated passes:
-  both from measurements.
+- The Bluestein threshold (now 100), dedicated radix-5 and radix-7 passes,
+  and dedicated passes for odd real lengths: all from speed measurements.
+- Bit identity on native AArch64 (see Accuracy and verification).

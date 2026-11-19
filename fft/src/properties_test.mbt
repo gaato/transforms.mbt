@@ -1,0 +1,153 @@
+///|
+fn max_abs_diff(a : FixedArray[Double], b : FixedArray[Double]) -> Double {
+  let mut m = 0.0
+  for i in 0..<a.length() {
+    let d = (a[i] - b[i]).abs()
+    if d > m {
+      m = d
+    }
+  }
+  m
+}
+
+///|
+let lengths : Array[Int32] = [
+  1, 2, 3, 5, 7, 8, 12, 30, 97, 101, 128, 210, 243, 1000, 1009, 4096,
+]
+
+///|
+test "ifft undoes fft and irfft undoes rfft" {
+  for n in lengths {
+    let x = FixedArray::makei(2 * n, i => {
+      ((i * 7919 + 13) % 1021).to_double() / 512.0 - 1.0
+    })
+    let back = @fft.ifft(@fft.fft(x[:])[:])
+    assert_true(
+      max_abs_diff(x, back) < 1.0e-13,
+      msg="complex round trip n=\{n}",
+    )
+    let r = FixedArray::makei(n, i => x[i])
+    let back = @fft.irfft(@fft.rfft(r[:])[:], n~)
+    assert_true(max_abs_diff(r, back) < 1.0e-13, msg="real round trip n=\{n}")
+  }
+}
+
+///|
+test "ortho preserves the norm (Parseval)" {
+  for n in lengths {
+    let x = FixedArray::makei(2 * n, i => {
+      ((i * 31 + 7) % 257).to_double() / 128.0 - 1.0
+    })
+    let y = @fft.fft(x[:], norm=Ortho)
+    let mut ex = 0.0
+    let mut ey = 0.0
+    for i in 0..<(2 * n) {
+      ex = ex + x[i] * x[i]
+      ey = ey + y[i] * y[i]
+    }
+    assert_true((ex - ey).abs() <= 1.0e-13 * ex, msg="Parseval n=\{n}")
+  }
+}
+
+///|
+test "the plans agree with the entry points and with each other's layouts" {
+  // rfft equals the first n/2 + 1 values of the complex transform.
+  for n in lengths {
+    let r = FixedArray::makei(n, i => {
+      ((i * 13 + 5) % 101).to_double() / 64.0 - 0.75
+    })
+    let c = FixedArray::makei(2 * n, i => {
+      if i % 2 == 0 {
+        r[i / 2]
+      } else {
+        0.0
+      }
+    })
+    let full = @fft.fft(c[:])
+    let half = @fft.rfft(r[:])
+    let mut d = 0.0
+    for i in 0..<half.length() {
+      let e = (full[i] - half[i]).abs()
+      if e > d {
+        d = e
+      }
+    }
+    assert_true(d < 1.0e-12, msg="rfft matches fft n=\{n}")
+  }
+}
+
+///|
+test "strided and N-D transforms equal transforms of the gathered lines" {
+  let shape = [3, 4, 5]
+  let total = 60
+  let x = FixedArray::makei(2 * total, i => {
+    ((i * 7 + 1) % 23).to_double() / 8.0 - 1.0
+  })
+  let y = x.copy()
+  @fft.fftn(y, shape[:])
+  // The DFT along each axis in turn, by explicit gathering.
+  let z = x.copy()
+  let strides = [20, 5, 1]
+  for a in 0..<3 {
+    let len = shape[a]
+    let plan = @fft.ComplexPlan::new(len)
+    for base in 0..<total {
+      // a base is the start of a line when its index along a is 0
+      if base / strides[a] % len == 0 {
+        let line = FixedArray::make(2 * len, 0.0)
+        for k in 0..<len {
+          line[2 * k] = z[2 * (base + k * strides[a])]
+          line[2 * k + 1] = z[2 * (base + k * strides[a]) + 1]
+        }
+        plan.forward(line)
+        for k in 0..<len {
+          z[2 * (base + k * strides[a])] = line[2 * k]
+          z[2 * (base + k * strides[a]) + 1] = line[2 * k + 1]
+        }
+      }
+    }
+  }
+  assert_true(max_abs_diff(y, z) == 0.0)
+  @fft.ifftn(y, shape[:])
+  assert_true(max_abs_diff(x, y) < 1.0e-14)
+}
+
+///|
+test "frequencies and shifts follow NumPy" {
+  inspect(@fft.fftfreq(5, d=0.5), content="[0, 0.4, 0.8, -0.8, -0.4]")
+  inspect(@fft.fftfreq(4), content="[0, 0.25, -0.5, -0.25]")
+  inspect(@fft.rfftfreq(5), content="[0, 0.2, 0.4]")
+  inspect(@fft.fftshift([0.0, 1, 2, 3, 4][:]), content="[3, 4, 0, 1, 2]")
+  inspect(@fft.ifftshift([3.0, 4, 0, 1, 2][:]), content="[0, 1, 2, 3, 4]")
+  inspect(
+    @fft.fftshift([0.0, 0, 1, 1, 2, 2, 3, 3][:], interleaved=true),
+    content="[2, 2, 3, 3, 0, 0, 1, 1]",
+  )
+  inspect(@fft.next_fast_len(97), content="98")
+  inspect(@fft.next_fast_len(121, real=true), content="126")
+}
+
+///|
+/// FNV-1a over the bit patterns of the outputs. The same content on every
+/// backend means the same bits on every backend.
+fn bits_hash(acc : UInt64, x : FixedArray[Double]) -> UInt64 {
+  let mut h = acc
+  for v in x {
+    h = (h ^ v.reinterpret_as_uint64()) * 1099511628211UL
+  }
+  h
+}
+
+///|
+test "every backend computes the same bits" {
+  let mut h = 14695981039346656037UL
+  for n in [1, 2, 3, 6, 7, 16, 60, 97, 101, 1000, 2003] {
+    let x = FixedArray::makei(2 * n, i => {
+      ((i * 7919 + 13) % 1021).to_double() / 512.0 - 1.0
+    })
+    h = bits_hash(h, @fft.fft(x[:]))
+    h = bits_hash(h, @fft.ifft(x[:], norm=Ortho))
+    h = bits_hash(h, @fft.rfft(x[0:n]))
+  }
+  inspect(h, content="9806054919536362304")
+}

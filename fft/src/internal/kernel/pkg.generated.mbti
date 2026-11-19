@@ -10,6 +10,8 @@ pub let bluestein_threshold : Int32
 
 pub fn chirp(Int32) -> FixedArray[Double]
 
+pub fn[T : Real] convert(FixedArray[Double]) -> FixedArray[T]
+
 pub fn cospi_sinpi(Int64, Int64) -> (Double, Double)
 
 pub fn factorize(Int32) -> Array[Pass]?
@@ -29,10 +31,12 @@ pub struct Bluestein[T] {
   chirp : FixedArray[T]
   kernel : FixedArray[T]
   passes : Array[Pass]
-  twiddles : FixedArray[T]
+  roots : FixedArray[T]
+  a : FixedArray[T]
+  b : FixedArray[T]
 }
 pub fn[T : Real] Bluestein::new(Int32) -> Self[T]
-pub fn[T : Real] Bluestein::run(Self[T], FixedArray[T], FixedArray[T], Int32) -> Unit
+pub fn[T : Real] Bluestein::run(Self[T], FixedArray[T], Int32) -> Unit
 
 #derive(Eq, @debug.Debug)
 pub(all) enum Pass {
@@ -43,6 +47,7 @@ pub(all) enum Pass {
   Radix7
   Odd(Int32)
 }
+pub fn Pass::radix(Self) -> Int32
 
 // Type aliases
 

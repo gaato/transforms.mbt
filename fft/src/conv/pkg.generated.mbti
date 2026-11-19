@@ -11,7 +11,7 @@ pub fn convolve(ArrayView[Double], ArrayView[Double], mode? : Mode, method? : Me
 
 pub fn convolve_complex(ArrayView[Double], ArrayView[Double], mode? : Mode, method? : Method) -> FixedArray[Double] raise @fft.FftError
 
-pub fn convolve_n(ArrayView[Double], ArrayView[Int32], ArrayView[Double], ArrayView[Int32], mode? : Mode) -> (FixedArray[Double], FixedArray[Int32]) raise @fft.FftError
+pub fn convolve_n(ArrayView[Double], ArrayView[Int32], ArrayView[Double], ArrayView[Int32], mode? : Mode) -> @fft.Grid raise @fft.FftError
 
 pub fn correlate(ArrayView[Double], ArrayView[Double], mode? : Mode, method? : Method) -> FixedArray[Double] raise @fft.FftError
 

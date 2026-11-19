@@ -311,10 +311,37 @@ pub fn imra(components : ArrayView[FixedArray[Double]]) -> FixedArray[Double] {
 }
 
 ///|
-/// A row-major N-dimensional array.
-pub(all) struct Grid {
+/// A row-major N-dimensional array, with the field names of `gaato/fft`'s
+/// `Grid` (this module does not depend on that one). Built with
+/// `Grid::new`, so its data always fills its shape.
+#derive(Eq, Debug)
+pub struct Grid {
   shape : FixedArray[Int32]
   data : FixedArray[Double]
+}
+
+///|
+/// Copies `data` into a grid of `shape`: at least one dimension, each at
+/// least 1, and exactly one value per cell.
+pub fn Grid::new(
+  shape : ArrayView[Int32],
+  data : ArrayView[Double],
+) -> Grid raise WaveletError {
+  guard shape.length() >= 1 else {
+    raise InvalidParameter(name="shape", reason="no dimensions")
+  }
+  let mut cells = 1
+  for i, d in shape {
+    guard d >= 1 else { raise InvalidDimension(axis=i, size=d) }
+    cells = cells * d
+  }
+  guard data.length() == cells else {
+    raise ShapeMismatch(expected=cells, got=data.length())
+  }
+  {
+    shape: FixedArray::from_iter(shape.iter()),
+    data: FixedArray::from_iter(data.iter()),
+  }
 }
 
 ///|

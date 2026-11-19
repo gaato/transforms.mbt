@@ -297,16 +297,16 @@ fn embed(
 
 ///|
 /// The N-dimensional convolution of row-major real arrays of the same
-/// rank, by FFT, as `scipy.signal.fftconvolve`; returns the values and
-/// their shape. `Valid` needs one array at least as large as the other
-/// along every axis.
+/// rank, by FFT, as `scipy.signal.fftconvolve`, as a grid of the mode's
+/// shape. `Valid` needs one array at least as large as the other along
+/// every axis.
 pub fn convolve_n(
   a : ArrayView[Double],
   a_shape : ArrayView[Int32],
   b : ArrayView[Double],
   b_shape : ArrayView[Int32],
   mode~ : Mode = Full,
-) -> (FixedArray[Double], FixedArray[Int32]) raise @fft.FftError {
+) -> @fft.Grid raise @fft.FftError {
   let d = a_shape.length()
   guard d >= 1 else {
     raise @fft.InvalidParameter(name="a_shape", reason="no dimensions")
@@ -368,7 +368,7 @@ pub fn convolve_n(
     }
     out[i] = full[2 * target]
   }
-  (out, shape)
+  @fft.Grid::new(shape[:], out[:])
 }
 
 ///|

@@ -74,6 +74,13 @@ pub fn[C] ComplexView::length(Self[C]) -> Int32
 #alias("_[_]=_")
 pub fn[C] ComplexView::set(Self[C], Int32, C) -> Unit
 
+#derive(Eq, @debug.Debug)
+pub struct Grid {
+  shape : FixedArray[Int32]
+  data : FixedArray[Double]
+}
+pub fn Grid::new(ArrayView[Int32], ArrayView[Double]) -> Self raise FftError
+
 type NdPlan
 pub fn NdPlan::forward(Self, FixedArray[Double], norm? : Norm) -> Unit raise FftError
 pub fn NdPlan::inverse(Self, FixedArray[Double], norm? : Norm) -> Unit raise FftError

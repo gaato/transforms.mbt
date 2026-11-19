@@ -132,8 +132,10 @@ fn check_n(
 ) -> Unit raise {
   let a = FixedArray::makei(s1[0] * s1[1], value)
   let b = FixedArray::makei(s2[0] * s2[1], i => value(i + 500))
-  let (got, got_shape) = @conv.convolve_n(a[:], s1[:], b[:], s2[:], mode~)
-  assert_eq(Array::makei(got_shape.length(), i => got_shape[i]), shape)
+  let grid = @conv.convolve_n(a[:], s1[:], b[:], s2[:], mode~)
+  let got = grid.data
+  assert_eq(Array::makei(grid.shape.length(), i => grid.shape[i]), shape)
+
   let r = fft_error(got, expected[:], a, b, (s1[0] + s2[0]) * (s1[1] + s2[1]))
   if !(r <= tolerance) {
     fail("convolve_n: error \{r} above \{tolerance}")

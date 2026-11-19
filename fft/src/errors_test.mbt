@@ -83,3 +83,22 @@ test "misuse found in review raises at the call" {
     ),
   )
 }
+
+///|
+test "a grid holds one value per cell of its shape" {
+  let g = @fft.Grid::new([2, 3][:], [1.0, 2, 3, 4, 5, 6][:])
+  debug_inspect(
+    g.shape,
+    content=(
+      #|<FixedArray: [2, 3]>
+    ),
+  )
+  debug_inspect(
+    raised(() => ignore(@fft.Grid::new([2, 3][:], [1.0][:]))),
+    content="Some(ShapeMismatch(expected=6, got=1))",
+  )
+  debug_inspect(
+    raised(() => ignore(@fft.Grid::new([2, 0][:], [][:]))),
+    content="Some(InvalidDimension(axis=1, size=0))",
+  )
+}

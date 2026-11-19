@@ -71,10 +71,12 @@ pub(all) enum Family {
   Custom
 }
 
-pub(all) struct Grid {
+#derive(Eq, @debug.Debug)
+pub struct Grid {
   shape : FixedArray[Int32]
   data : FixedArray[Double]
 }
+pub fn Grid::new(ArrayView[Int32], ArrayView[Double]) -> Self raise WaveletError
 
 #non_exhaustive
 #derive(Eq, @debug.Debug)

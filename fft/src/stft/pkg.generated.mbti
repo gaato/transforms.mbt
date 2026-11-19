@@ -25,9 +25,11 @@ pub fn IstftStream::step(Self, ArrayView[Double], MutArrayView[Double], end~ : B
 
 #derive(Eq, @debug.Debug)
 pub(all) enum Padding {
-  Zeros
-  Reflect
+  Zero
   Edge
+  Symmetric
+  Reflect
+  Periodic
 }
 
 #derive(Eq, @debug.Debug)

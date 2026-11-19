@@ -1,0 +1,24 @@
+// Generated using `moon info`, DON'T EDIT IT
+package "gaato/wavelet_cwt/stockwell"
+
+import {
+  "gaato/fft",
+}
+
+// Values
+pub fn istockwell(StockwellSpectrum) -> FixedArray[Double] raise @fft.FftError
+
+pub fn stockwell(ArrayView[Double], min_freq? : Int32, max_freq? : Int32, gamma? : Double) -> StockwellSpectrum raise @fft.FftError
+
+// Errors
+
+// Types and methods
+pub struct StockwellSpectrum {
+  frequencies : FixedArray[Int32]
+  len : Int32
+  data : FixedArray[Double]
+}
+
+// Type aliases
+
+// Traits

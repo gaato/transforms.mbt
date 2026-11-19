@@ -64,14 +64,16 @@ pub fn R2rPlan::execute(
 }
 
 ///|
-/// The DCT of `x`, as `scipy.fft.dct`.
+/// The DCT of `x`, as `scipy.fft.dct`; with `n`, `x` is cut or
+/// zero-padded to n values first.
 pub fn dct(
   x : ArrayView[Double],
+  n? : Int32,
   kind~ : Kind = II,
   norm~ : @fft.Norm = Backward,
   orthogonalize? : Bool,
 ) -> FixedArray[Double] raise @fft.FftError {
-  ignore((x, kind, norm, orthogonalize))
+  ignore((x, n, kind, norm, orthogonalize))
   ...
 }
 
@@ -79,11 +81,12 @@ pub fn dct(
 /// The inverse of `dct` with the same arguments, as `scipy.fft.idct`.
 pub fn idct(
   x : ArrayView[Double],
+  n? : Int32,
   kind~ : Kind = II,
   norm~ : @fft.Norm = Backward,
   orthogonalize? : Bool,
 ) -> FixedArray[Double] raise @fft.FftError {
-  ignore((x, kind, norm, orthogonalize))
+  ignore((x, n, kind, norm, orthogonalize))
   ...
 }
 
@@ -91,11 +94,12 @@ pub fn idct(
 /// The DST of `x`, as `scipy.fft.dst`.
 pub fn dst(
   x : ArrayView[Double],
+  n? : Int32,
   kind~ : Kind = II,
   norm~ : @fft.Norm = Backward,
   orthogonalize? : Bool,
 ) -> FixedArray[Double] raise @fft.FftError {
-  ignore((x, kind, norm, orthogonalize))
+  ignore((x, n, kind, norm, orthogonalize))
   ...
 }
 
@@ -103,11 +107,12 @@ pub fn dst(
 /// The inverse of `dst`, as `scipy.fft.idst`.
 pub fn idst(
   x : ArrayView[Double],
+  n? : Int32,
   kind~ : Kind = II,
   norm~ : @fft.Norm = Backward,
   orthogonalize? : Bool,
 ) -> FixedArray[Double] raise @fft.FftError {
-  ignore((x, kind, norm, orthogonalize))
+  ignore((x, n, kind, norm, orthogonalize))
   ...
 }
 

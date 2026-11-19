@@ -1,0 +1,76 @@
+// Generated using `moon info`, DON'T EDIT IT
+package "gaato/wavelet_cwt"
+
+import {
+  "moonbitlang/core/debug",
+}
+
+// Values
+pub fn cone_of_influence(ContinuousWavelet, Int32, sampling_period? : Double) -> FixedArray[Double]
+
+pub fn cwt(ArrayView[Double], ArrayView[Double], ContinuousWavelet, sampling_period? : Double, method? : Method, normalization? : Normalization) -> Scalogram raise CwtError
+
+pub fn cwt_pywavelets(ArrayView[Double], ArrayView[Double], ContinuousWavelet, sampling_period? : Double, method? : Method, precision? : Int32) -> Scalogram raise CwtError
+
+pub fn frequency_to_scale(ContinuousWavelet, Double, sampling_period? : Double) -> Double
+
+pub fn geometric_scales(Double, Double, voices? : Int32) -> FixedArray[Double] raise CwtError
+
+pub fn icwt(Scalogram, ContinuousWavelet) -> FixedArray[Double] raise CwtError
+
+pub fn scale_to_frequency(ContinuousWavelet, Double, sampling_period? : Double) -> Double
+
+// Errors
+#derive(@debug.Debug)
+pub(all) suberror CwtError {
+  InvalidLength(Int32)
+  InvalidScale(Double)
+  InvalidParameter(String)
+  NotInvertible(String)
+}
+
+// Types and methods
+#derive(Eq, @debug.Debug)
+pub(all) enum ContinuousWavelet {
+  Gaussian(order~ : Int32)
+  MexicanHat
+  Morlet
+  ComplexGaussian(order~ : Int32)
+  ComplexMorlet(bandwidth~ : Double, center~ : Double)
+  Shannon(bandwidth~ : Double, center~ : Double)
+  FrequencyBSpline(order~ : Int32, bandwidth~ : Double, center~ : Double)
+  AnalyticMorlet(center~ : Double)
+  Morse(gamma~ : Double, beta~ : Double)
+  Bump(mu~ : Double, sigma~ : Double)
+}
+pub fn ContinuousWavelet::center_frequency(Self) -> Double
+pub fn ContinuousWavelet::is_complex(Self) -> Bool
+pub fn ContinuousWavelet::named(String) -> Self raise CwtError
+pub fn ContinuousWavelet::psi(Self, Double) -> (Double, Double)
+pub fn ContinuousWavelet::psi_hat(Self, Double) -> (Double, Double)
+pub fn ContinuousWavelet::support(Self) -> (Double, Double)
+
+#derive(Eq, @debug.Debug)
+pub(all) enum Method {
+  Convolution
+  Fft
+}
+
+#derive(Eq, @debug.Debug)
+pub(all) enum Normalization {
+  L1
+  L2
+  PyWavelets
+}
+
+pub struct Scalogram {
+  scales : FixedArray[Double]
+  frequencies : FixedArray[Double]
+  len : Int32
+  data : FixedArray[Double]
+}
+pub fn Scalogram::at(Self, Int32, Int32) -> (Double, Double)
+
+// Type aliases
+
+// Traits

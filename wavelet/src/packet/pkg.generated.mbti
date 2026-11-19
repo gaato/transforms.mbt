@@ -1,0 +1,30 @@
+// Generated using `moon info`, DON'T EDIT IT
+package "gaato/wavelet/packet"
+
+import {
+  "gaato/wavelet",
+  "moonbitlang/core/debug",
+}
+
+// Values
+
+// Errors
+
+// Types and methods
+#derive(Eq, @debug.Debug)
+pub(all) enum Order {
+  Natural
+  Frequency
+}
+
+type WaveletPacket
+pub fn WaveletPacket::get(Self, String) -> FixedArray[Double] raise @wavelet.WaveletError
+pub fn WaveletPacket::max_level(Self) -> Int32
+pub fn WaveletPacket::new(ArrayView[Double], @wavelet.Wavelet, mode? : @wavelet.Mode, max_level? : Int32) -> Self raise @wavelet.WaveletError
+pub fn WaveletPacket::paths(Self, Int32, order? : Order) -> Array[String] raise @wavelet.WaveletError
+pub fn WaveletPacket::reconstruct(Self) -> FixedArray[Double] raise @wavelet.WaveletError
+pub fn WaveletPacket::set(Self, String, ArrayView[Double]) -> Unit raise @wavelet.WaveletError
+
+// Type aliases
+
+// Traits

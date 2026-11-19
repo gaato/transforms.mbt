@@ -1,10 +1,19 @@
 ///|
-/// How the signal is extended at its ends when frames are centred.
+/// How the signal is extended at its ends when frames are centred. The
+/// names describe the result and match `gaato/wavelet`'s `Mode`; numpy.pad's
+/// (and so librosa's) names are given where they differ.
 #derive(Eq, Debug)
 pub(all) enum Padding {
-  Zeros
-  Reflect
+  /// … 0 0 | x0 x1 … (numpy "constant")
+  Zero
+  /// … x0 x0 | x0 x1 …
   Edge
+  /// … x1 x0 | x0 x1 … (half-sample)
+  Symmetric
+  /// … x2 x1 | x0 x1 … (whole-sample)
+  Reflect
+  /// … xn-1 | x0 x1 … (numpy "wrap")
+  Periodic
 }
 
 ///|
@@ -44,7 +53,7 @@ pub fn StftConfig::new(
   hop~ : Int32,
   fft_len? : Int32,
   center~ : Bool = false,
-  padding~ : Padding = Zeros,
+  padding~ : Padding = Zero,
   pad_end~ : Bool = false,
   scaling~ : Scaling = Unscaled,
   onesided~ : Bool = true,
@@ -76,7 +85,7 @@ pub fn StftConfig::librosa(
   hop? : Int32,
   win_len? : Int32,
   window? : FixedArray[Double],
-  padding~ : Padding = Zeros,
+  padding~ : Padding = Zero,
 ) -> StftConfig raise @fft.FftError {
   ignore((fft_len, hop, win_len, window, padding))
   ...

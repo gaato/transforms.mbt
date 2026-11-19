@@ -1,3 +1,5 @@
 members = [
   "./fft",
+  "./wavelet",
+  "./wavelet_cwt",
 ]

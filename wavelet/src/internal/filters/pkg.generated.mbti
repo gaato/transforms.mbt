@@ -1,0 +1,27 @@
+// Generated using `moon info`, DON'T EDIT IT
+package "gaato/wavelet/internal/filters"
+
+// Values
+pub fn biorthogonal(Int32, Int32) -> Filters?
+
+pub fn coiflet(Int32) -> Filters?
+
+pub fn daubechies(Int32) -> Filters?
+
+pub fn discrete_meyer() -> Filters
+
+pub fn symlet(Int32) -> Filters?
+
+// Errors
+
+// Types and methods
+pub struct Filters {
+  dec_lo : FixedArray[Double]
+  dec_hi : FixedArray[Double]
+  rec_lo : FixedArray[Double]
+  rec_hi : FixedArray[Double]
+}
+
+// Type aliases
+
+// Traits

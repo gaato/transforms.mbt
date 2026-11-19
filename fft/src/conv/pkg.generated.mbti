@@ -1,0 +1,53 @@
+// Generated using `moon info`, DON'T EDIT IT
+package "gaato/fft/conv"
+
+import {
+  "gaato/fft",
+  "moonbitlang/core/debug",
+}
+
+// Values
+pub fn convolve(ArrayView[Double], ArrayView[Double], mode? : Mode, method? : Method) -> FixedArray[Double] raise @fft.FftError
+
+pub fn convolve_complex(ArrayView[Double], ArrayView[Double], mode? : Mode, method? : Method) -> FixedArray[Double] raise @fft.FftError
+
+pub fn convolve_n(ArrayView[Double], ArrayView[Int32], ArrayView[Double], ArrayView[Int32], mode? : Mode) -> (FixedArray[Double], FixedArray[Int32]) raise @fft.FftError
+
+pub fn correlate(ArrayView[Double], ArrayView[Double], mode? : Mode, method? : Method) -> FixedArray[Double] raise @fft.FftError
+
+pub fn correlate_complex(ArrayView[Double], ArrayView[Double], mode? : Mode, method? : Method) -> FixedArray[Double] raise @fft.FftError
+
+// Errors
+
+// Types and methods
+#derive(Eq, @debug.Debug)
+pub(all) enum Method {
+  Auto
+  Direct
+  Fft
+}
+
+#derive(Eq, @debug.Debug)
+pub(all) enum Mode {
+  Full
+  Same
+  Valid
+}
+
+type OverlapAdd
+pub fn OverlapAdd::last_consumed(Self) -> Int32
+pub fn OverlapAdd::last_produced(Self) -> Int32
+pub fn OverlapAdd::new(ArrayView[Double], block? : Int32) -> Self raise @fft.FftError
+pub fn OverlapAdd::reset(Self) -> Unit
+pub fn OverlapAdd::step(Self, ArrayView[Double], MutArrayView[Double], end~ : Bool) -> @fft.Status raise @fft.FftError
+
+type OverlapSave
+pub fn OverlapSave::last_consumed(Self) -> Int32
+pub fn OverlapSave::last_produced(Self) -> Int32
+pub fn OverlapSave::new(ArrayView[Double], block? : Int32) -> Self raise @fft.FftError
+pub fn OverlapSave::reset(Self) -> Unit
+pub fn OverlapSave::step(Self, ArrayView[Double], MutArrayView[Double], end~ : Bool) -> @fft.Status raise @fft.FftError
+
+// Type aliases
+
+// Traits

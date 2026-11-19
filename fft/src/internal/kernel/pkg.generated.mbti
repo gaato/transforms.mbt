@@ -1,0 +1,54 @@
+// Generated using `moon info`, DON'T EDIT IT
+package "gaato/fft/internal/kernel"
+
+import {
+  "moonbitlang/core/debug",
+}
+
+// Values
+pub let bluestein_threshold : Int32
+
+pub fn chirp(Int32) -> FixedArray[Double]
+
+pub fn cospi_sinpi(Int64, Int64) -> (Double, Double)
+
+pub fn factorize(Int32) -> Array[Pass]?
+
+pub fn next_smooth(Int32) -> Int32
+
+pub fn roots(Int32) -> FixedArray[Double]
+
+pub fn[T : Real] stockham(FixedArray[T], FixedArray[T], Int32, ArrayView[Pass], FixedArray[T], Int32) -> FixedArray[T]
+
+// Errors
+
+// Types and methods
+pub struct Bluestein[T] {
+  n : Int32
+  m : Int32
+  chirp : FixedArray[T]
+  kernel : FixedArray[T]
+  passes : Array[Pass]
+  twiddles : FixedArray[T]
+}
+pub fn[T : Real] Bluestein::new(Int32) -> Self[T]
+pub fn[T : Real] Bluestein::run(Self[T], FixedArray[T], FixedArray[T], Int32) -> Unit
+
+#derive(Eq, @debug.Debug)
+pub(all) enum Pass {
+  Radix2
+  Radix3
+  Radix4
+  Radix5
+  Radix7
+  Odd(Int32)
+}
+
+// Type aliases
+
+// Traits
+pub(open) trait Real : Add + Sub + Mul + Neg {
+  fn from_double(Double) -> Self
+}
+pub impl Real for Float
+pub impl Real for Double

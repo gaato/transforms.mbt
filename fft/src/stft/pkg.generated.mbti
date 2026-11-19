@@ -1,0 +1,71 @@
+// Generated using `moon info`, DON'T EDIT IT
+package "gaato/fft/stft"
+
+import {
+  "gaato/fft",
+  "moonbitlang/core/debug",
+}
+
+// Values
+pub fn istft(Spectrogram, StftConfig, length? : Int32) -> FixedArray[Double] raise @fft.FftError
+
+pub fn stft(ArrayView[Double], StftConfig) -> Spectrogram raise @fft.FftError
+
+pub fn stft_complex(ArrayView[Double], StftConfig) -> Spectrogram raise @fft.FftError
+
+// Errors
+
+// Types and methods
+type IstftStream
+pub fn IstftStream::last_consumed(Self) -> Int32
+pub fn IstftStream::last_produced(Self) -> Int32
+pub fn IstftStream::new(StftConfig) -> Self raise @fft.FftError
+pub fn IstftStream::reset(Self) -> Unit
+pub fn IstftStream::step(Self, ArrayView[Double], MutArrayView[Double], end~ : Bool) -> @fft.Status raise @fft.FftError
+
+#derive(Eq, @debug.Debug)
+pub(all) enum Padding {
+  Zeros
+  Reflect
+  Edge
+}
+
+#derive(Eq, @debug.Debug)
+pub(all) enum Scaling {
+  Unscaled
+  Magnitude
+  Psd(sample_rate~ : Double)
+}
+
+pub struct Spectrogram {
+  frames : Int32
+  bins : Int32
+  data : FixedArray[Double]
+}
+pub fn Spectrogram::at(Self, Int32, Int32) -> (Double, Double)
+pub fn Spectrogram::to_bin_major(Self) -> FixedArray[Double]
+
+pub struct StftConfig {
+  window : FixedArray[Double]
+  hop : Int32
+  fft_len : Int32
+  center : Bool
+  padding : Padding
+  pad_end : Bool
+  scaling : Scaling
+  onesided : Bool
+}
+pub fn StftConfig::librosa(fft_len? : Int32, hop? : Int32, win_len? : Int32, window? : FixedArray[Double], padding? : Padding) -> Self raise @fft.FftError
+pub fn StftConfig::new(window~ : FixedArray[Double], hop~ : Int32, fft_len? : Int32, center? : Bool, padding? : Padding, pad_end? : Bool, scaling? : Scaling, onesided? : Bool) -> Self raise @fft.FftError
+pub fn StftConfig::scipy(segment? : Int32, overlap? : Int32, fft_len? : Int32, window? : FixedArray[Double]) -> Self raise @fft.FftError
+
+type StftStream
+pub fn StftStream::last_consumed(Self) -> Int32
+pub fn StftStream::last_produced(Self) -> Int32
+pub fn StftStream::new(StftConfig) -> Self raise @fft.FftError
+pub fn StftStream::reset(Self) -> Unit
+pub fn StftStream::step(Self, ArrayView[Double], MutArrayView[Double], end~ : Bool) -> @fft.Status raise @fft.FftError
+
+// Type aliases
+
+// Traits

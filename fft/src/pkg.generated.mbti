@@ -1,0 +1,101 @@
+// Generated using `moon info`, DON'T EDIT IT
+package "gaato/fft"
+
+import {
+  "moonbitlang/core/debug",
+}
+
+// Values
+pub fn fft(ArrayView[Double], n? : Int32, norm? : Norm) -> FixedArray[Double] raise FftError
+
+pub fn fftfreq(Int32, d? : Double) -> FixedArray[Double]
+
+pub fn fftn(FixedArray[Double], ArrayView[Int32], axes? : ArrayView[Int32], norm? : Norm) -> Unit raise FftError
+
+pub fn fftshift(ArrayView[Double], interleaved? : Bool) -> FixedArray[Double]
+
+pub fn[C] from_array(ArrayView[C], ComplexCodec[C]) -> FixedArray[Double]
+
+pub fn ifft(ArrayView[Double], n? : Int32, norm? : Norm) -> FixedArray[Double] raise FftError
+
+pub fn ifftn(FixedArray[Double], ArrayView[Int32], axes? : ArrayView[Int32], norm? : Norm) -> Unit raise FftError
+
+pub fn ifftshift(ArrayView[Double], interleaved? : Bool) -> FixedArray[Double]
+
+pub fn irfft(ArrayView[Double], n? : Int32, norm? : Norm) -> FixedArray[Double] raise FftError
+
+pub fn irfftn(ArrayView[Double], ArrayView[Int32], axes? : ArrayView[Int32], norm? : Norm) -> FixedArray[Double] raise FftError
+
+pub fn next_fast_len(Int32, real? : Bool) -> Int32
+
+pub fn rfft(ArrayView[Double], n? : Int32, norm? : Norm) -> FixedArray[Double] raise FftError
+
+pub fn rfftfreq(Int32, d? : Double) -> FixedArray[Double]
+
+pub fn rfftn(ArrayView[Double], ArrayView[Int32], axes? : ArrayView[Int32], norm? : Norm) -> FixedArray[Double] raise FftError
+
+pub fn[C] to_array(ArrayView[Double], ComplexCodec[C]) -> Array[C]
+
+pub let tuple_codec : ComplexCodec[(Double, Double)]
+
+pub fn[C] view(FixedArray[Double], ComplexCodec[C], offset? : Int32, len? : Int32) -> ComplexView[C] raise FftError
+
+// Errors
+#derive(@debug.Debug)
+pub(all) suberror FftError {
+  InvalidLength(Int32)
+  BufferTooShort(needed~ : Int32, got~ : Int32)
+  InvalidStride(Int32)
+  InvalidShape(String)
+  InvalidParameter(String)
+  NolaViolated(min~ : Double)
+}
+
+// Types and methods
+pub(all) struct ComplexCodec[C] {
+  make : (Double, Double) -> C
+  re : (C) -> Double
+  im : (C) -> Double
+}
+
+type ComplexPlan
+pub fn ComplexPlan::forward(Self, FixedArray[Double], offset? : Int32, stride? : Int32, norm? : Norm) -> Unit raise FftError
+pub fn ComplexPlan::inverse(Self, FixedArray[Double], offset? : Int32, stride? : Int32, norm? : Norm) -> Unit raise FftError
+pub fn ComplexPlan::length(Self) -> Int32
+pub fn ComplexPlan::new(Int32) -> Self raise FftError
+
+type ComplexView[C]
+#alias("_[_]")
+pub fn[C] ComplexView::get(Self[C], Int32) -> C
+pub fn[C] ComplexView::length(Self[C]) -> Int32
+#alias("_[_]=_")
+pub fn[C] ComplexView::set(Self[C], Int32, C) -> Unit
+
+type NdPlan
+pub fn NdPlan::forward(Self, FixedArray[Double], norm? : Norm) -> Unit raise FftError
+pub fn NdPlan::inverse(Self, FixedArray[Double], norm? : Norm) -> Unit raise FftError
+pub fn NdPlan::new(ArrayView[Int32], axes? : ArrayView[Int32]) -> Self raise FftError
+
+#derive(Eq, @debug.Debug)
+pub(all) enum Norm {
+  Backward
+  Ortho
+  Forward
+}
+
+type RealPlan
+pub fn RealPlan::forward(Self, ArrayView[Double], FixedArray[Double], norm? : Norm) -> Unit raise FftError
+pub fn RealPlan::inverse(Self, ArrayView[Double], FixedArray[Double], norm? : Norm) -> Unit raise FftError
+pub fn RealPlan::length(Self) -> Int32
+pub fn RealPlan::new(Int32) -> Self raise FftError
+
+#derive(Eq, @debug.Debug)
+pub(all) enum Status {
+  Done
+  NeedMoreInput
+  NeedMoreOutput
+}
+
+// Type aliases
+
+// Traits

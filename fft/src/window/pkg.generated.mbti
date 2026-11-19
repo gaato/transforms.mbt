@@ -1,0 +1,43 @@
+// Generated using `moon info`, DON'T EDIT IT
+package "gaato/fft/window"
+
+import {
+  "gaato/fft",
+  "moonbitlang/core/debug",
+}
+
+// Values
+pub fn cola_error(ArrayView[Double], Int32) -> Double raise @fft.FftError
+
+pub fn make(Window, Int32, Symmetry) -> FixedArray[Double] raise @fft.FftError
+
+pub fn overlap_sum(ArrayView[Double], Int32, squared? : Bool) -> FixedArray[Double] raise @fft.FftError
+
+// Errors
+
+// Types and methods
+#derive(Eq, @debug.Debug)
+pub(all) enum Symmetry {
+  Symmetric
+  Periodic
+}
+
+#derive(Eq, @debug.Debug)
+pub(all) enum Window {
+  Rectangular
+  Hann
+  Hamming
+  Blackman
+  BlackmanHarris
+  Bartlett
+  Cosine
+  FlatTop
+  Kaiser(beta~ : Double)
+  Tukey(alpha~ : Double)
+  Gaussian(std~ : Double)
+  Chebyshev(attenuation~ : Double)
+}
+
+// Type aliases
+
+// Traits

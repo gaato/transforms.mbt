@@ -1,0 +1,44 @@
+// Generated using `moon info`, DON'T EDIT IT
+package "gaato/fft/r2r"
+
+import {
+  "gaato/fft",
+  "moonbitlang/core/debug",
+}
+
+// Values
+pub fn dct(ArrayView[Double], kind? : Kind, norm? : @fft.Norm, orthogonalize? : Bool) -> FixedArray[Double] raise @fft.FftError
+
+pub fn dst(ArrayView[Double], kind? : Kind, norm? : @fft.Norm, orthogonalize? : Bool) -> FixedArray[Double] raise @fft.FftError
+
+pub fn idct(ArrayView[Double], kind? : Kind, norm? : @fft.Norm, orthogonalize? : Bool) -> FixedArray[Double] raise @fft.FftError
+
+pub fn idst(ArrayView[Double], kind? : Kind, norm? : @fft.Norm, orthogonalize? : Bool) -> FixedArray[Double] raise @fft.FftError
+
+pub fn transform_n(FixedArray[Double], ArrayView[Int32], Transform, axes? : ArrayView[Int32], norm? : @fft.Norm, orthogonalize? : Bool) -> Unit raise @fft.FftError
+
+// Errors
+
+// Types and methods
+#derive(Eq, @debug.Debug)
+pub(all) enum Kind {
+  I
+  II
+  III
+  IV
+}
+
+type R2rPlan
+pub fn R2rPlan::execute(Self, ArrayView[Double], FixedArray[Double], norm? : @fft.Norm, orthogonalize? : Bool) -> Unit raise @fft.FftError
+pub fn R2rPlan::new(Transform, Int32) -> Self raise @fft.FftError
+
+#derive(Eq, @debug.Debug)
+pub(all) enum Transform {
+  Dct(Kind)
+  Dst(Kind)
+}
+pub fn Transform::inverse(Self) -> Self
+
+// Type aliases
+
+// Traits

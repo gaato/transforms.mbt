@@ -162,12 +162,26 @@ conditioning: x·I1/I0 ≈ β amplifies the rounding of its argument) and Tukey
 kernel has its own cosh and arccosh; `Window` is `#non_exhaustive`, so it
 can return without breaking callers.
 
-Still `...`: `rfftn`, `irfftn` and the packages `r2r`, `mdct`, `stft` and
-`conv`. Not measured yet: speed.
+`stft` is implemented end to end: `stft`, `stft_complex`, `istft` and both
+streams. Writing it changed the configuration: SciPy and librosa differ in
+where the window sits in an FFT frame (start, zero-padded after; or
+centred) and in how far the signal is extended (half the window; or half
+of fft_len), so `center : Bool` became `placement` (`Start`, `Centered`)
+and `boundary` (samples per end); librosa's default hop is win_len/4. Tests
+against SciPy's `stft`/`istft` and librosa's `stft`/`istft`
+(`scripts/gen_fft_stft_tests.py`: both presets, a zero-padded FFT, PSD
+scaling, every padding mode, an odd fft_len, the inverse with and without
+`length`) agree to 6.8e-16 of the largest magnitude; they allow 2e-15. The
+streams give the same bits as the one-shot functions for input split into
+1, 7, 16 or all samples and output room of one frame, 3.5 frames or more,
+including signals shorter than the boundary and the empty signal.
+`StftStream` refuses periodic boundary padding, which needs the end of the
+signal before the first frame.
 
-Next: `stft` end to end on `window` and `RealPlan`, streams included, before
-the types of the outer packages are taken as settled; only compilation has
-checked them so far.
+Still `...`: `rfftn`, `irfftn` and the packages `r2r`, `mdct` and `conv`. Not measured yet: speed.
+
+Next: `r2r`, `mdct` and `conv` the same way, before their types are taken
+as settled; only compilation has checked them so far.
 
 ## Open decisions
 

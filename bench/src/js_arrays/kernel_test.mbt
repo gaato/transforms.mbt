@@ -9,53 +9,53 @@
 type F64
 
 ///|
-extern "js" fn F64::make(n : Int) -> F64 = "(n) => new Float64Array(n)"
+extern "js" fn F64::make(n : Int32) -> F64 = "(n) => new Float64Array(n)"
 
 ///|
-extern "js" fn F64::read(a : F64, i : Int) -> Double = "(a, i) => a[i]"
+extern "js" fn F64::read(a : F64, i : Int32) -> Double = "(a, i) => a[i]"
 
 ///|
-extern "js" fn F64::write(a : F64, i : Int, v : Double) -> Unit = "(a, i, v) => { a[i] = v; }"
+extern "js" fn F64::write(a : F64, i : Int32, v : Double) -> Unit = "(a, i, v) => { a[i] = v; }"
 
 ///|
 trait Store {
-  get(Self, Int) -> Double
-  put(Self, Int, Double) -> Unit
-  fresh(Self, Int) -> Self
+  fn get(Self, Int32) -> Double
+  fn put(Self, Int32, Double) -> Unit
+  fn fresh(Self, Int32) -> Self
 }
 
 ///|
-impl Store for FixedArray[Double] with get(a, i) {
+impl Store for FixedArray[Double] with fn get(a, i) {
   a[i]
 }
 
 ///|
-impl Store for FixedArray[Double] with put(a, i, v) {
+impl Store for FixedArray[Double] with fn put(a, i, v) {
   a[i] = v
 }
 
 ///|
-impl Store for FixedArray[Double] with fresh(_, n) {
+impl Store for FixedArray[Double] with fn fresh(_, n) {
   FixedArray::make(n, 0.0)
 }
 
 ///|
-impl Store for F64 with get(a, i) {
+impl Store for F64 with fn get(a, i) {
   a.read(i)
 }
 
 ///|
-impl Store for F64 with put(a, i, v) {
+impl Store for F64 with fn put(a, i, v) {
   a.write(i, v)
 }
 
 ///|
-impl Store for F64 with fresh(_, n) {
+impl Store for F64 with fn fresh(_, n) {
   F64::make(n)
 }
 
 ///|
-fn[S : Store] roots(like : S, n : Int) -> S {
+fn[S : Store] roots(like : S, n : Int32) -> S {
   let r = like.fresh(2 * n)
   for k in 0..<n {
     let a = -2.0 * @math.PI * k.to_double() / n.to_double()
@@ -66,7 +66,7 @@ fn[S : Store] roots(like : S, n : Int) -> S {
 }
 
 ///|
-fn factorize(n : Int) -> Array[Int]? {
+fn factorize(n : Int32) -> Array[Int32]? {
   let out = []
   let mut m = n
   while m % 4 == 0 {
@@ -99,10 +99,10 @@ fn factorize(n : Int) -> Array[Int]? {
 fn[S : Store] stockham(
   src : S,
   dst : S,
-  n : Int,
-  radices : Array[Int],
+  n : Int32,
+  radices : Array[Int32],
   w : S,
-  sign : Int,
+  sign : Int32,
 ) -> S {
   let mut x = src
   let mut y = dst
@@ -126,7 +126,7 @@ fn[S : Store] stockham(
 }
 
 ///|
-fn[S : Store] tw(w : S, e : Int, sign : Int) -> (Double, Double) {
+fn[S : Store] tw(w : S, e : Int32, sign : Int32) -> (Double, Double) {
   let wr = w.get(2 * e)
   let wi = w.get(2 * e + 1)
   if sign < 0 {
@@ -137,7 +137,14 @@ fn[S : Store] tw(w : S, e : Int, sign : Int) -> (Double, Double) {
 }
 
 ///|
-fn[S : Store] pass2(x : S, y : S, m : Int, s : Int, w : S, sign : Int) -> Unit {
+fn[S : Store] pass2(
+  x : S,
+  y : S,
+  m : Int32,
+  s : Int32,
+  w : S,
+  sign : Int32,
+) -> Unit {
   for p in 0..<m {
     let (wr, wi) = tw(w, p * s, sign)
     for q in 0..<s {
@@ -160,7 +167,14 @@ fn[S : Store] pass2(x : S, y : S, m : Int, s : Int, w : S, sign : Int) -> Unit {
 }
 
 ///|
-fn[S : Store] pass3(x : S, y : S, m : Int, s : Int, w : S, sign : Int) -> Unit {
+fn[S : Store] pass3(
+  x : S,
+  y : S,
+  m : Int32,
+  s : Int32,
+  w : S,
+  sign : Int32,
+) -> Unit {
   let h = 0.8660254037844386
   for p in 0..<m {
     let (w1r, w1i) = tw(w, p * s, sign)
@@ -180,7 +194,11 @@ fn[S : Store] pass3(x : S, y : S, m : Int, s : Int, w : S, sign : Int) -> Unit {
       y.put(o0 + 1, x.get(i0 + 1) + ti)
       let mr = x.get(i0) - 0.5 * tr
       let mi = x.get(i0 + 1) - 0.5 * ti
-      let (er, ei) = if sign < 0 { (h * di, -(h * dr)) } else { (-(h * di), h * dr) }
+      let (er, ei) = if sign < 0 {
+        (h * di, -(h * dr))
+      } else {
+        (-(h * di), h * dr)
+      }
       let ar = mr + er
       let ai = mi + ei
       let br = mr - er
@@ -194,7 +212,14 @@ fn[S : Store] pass3(x : S, y : S, m : Int, s : Int, w : S, sign : Int) -> Unit {
 }
 
 ///|
-fn[S : Store] pass4(x : S, y : S, m : Int, s : Int, w : S, sign : Int) -> Unit {
+fn[S : Store] pass4(
+  x : S,
+  y : S,
+  m : Int32,
+  s : Int32,
+  w : S,
+  sign : Int32,
+) -> Unit {
   for p in 0..<m {
     let (w1r, w1i) = tw(w, p * s, sign)
     let (w2r, w2i) = tw(w, 2 * p * s, sign)
@@ -239,12 +264,12 @@ fn[S : Store] pass4(x : S, y : S, m : Int, s : Int, w : S, sign : Int) -> Unit {
 fn[S : Store] pass_odd(
   x : S,
   y : S,
-  r : Int,
-  m : Int,
-  s : Int,
-  n : Int,
+  r : Int32,
+  m : Int32,
+  s : Int32,
+  n : Int32,
   w : S,
-  sign : Int,
+  sign : Int32,
 ) -> Unit {
   let a = x.fresh(2 * r)
   let step = n / r
@@ -278,21 +303,21 @@ fn[S : Store] pass_odd(
 /// A forward transform of n values, in the same steps as gaato/fft's
 /// ComplexPlan: gather into owned scratch, transform, scale, copy back.
 struct Plan[S] {
-  n : Int
-  radices : Array[Int]
+  n : Int32
+  radices : Array[Int32]
   roots : S
   a : S
   b : S
   // Bluestein, when n has a prime factor above 100.
-  m : Int
-  m_radices : Array[Int]
+  m : Int32
+  m_radices : Array[Int32]
   m_roots : S
   chirp : S
   kernel : S
 }
 
 ///|
-fn[S : Store] Plan::new(like : S, n : Int) -> Plan[S] {
+fn[S : Store] Plan::new(like : S, n : Int32) -> Plan[S] {
   match factorize(n) {
     Some(radices) =>
       {

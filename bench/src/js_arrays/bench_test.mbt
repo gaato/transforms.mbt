@@ -1,10 +1,10 @@
 ///|
-fn input_value(i : Int) -> Double {
+fn input_value(i : Int32) -> Double {
   ((i * 7919 + 13) % 1021).to_double() / 512.0 - 1.0
 }
 
 ///|
-fn[S : Store] filled(like : S, len : Int) -> S {
+fn[S : Store] filled(like : S, len : Int32) -> S {
   let a = like.fresh(len)
   for i in 0..<len {
     a.put(i, input_value(i))

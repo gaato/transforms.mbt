@@ -16,6 +16,8 @@ pub fn stft_complex(ArrayView[Double], StftConfig) -> Spectrogram raise @fft.Fft
 // Errors
 
 // Types and methods
+type Analysis
+
 type IstftStream
 pub fn IstftStream::last_consumed(Self) -> Int32
 pub fn IstftStream::last_produced(Self) -> Int32
@@ -31,6 +33,12 @@ pub(all) enum Padding {
   Symmetric
   Reflect
   Periodic
+}
+
+#derive(Eq, @debug.Debug)
+pub(all) enum Placement {
+  Start
+  Centered
 }
 
 #non_exhaustive
@@ -51,14 +59,15 @@ pub struct StftConfig {
   window : FixedArray[Double]
   hop : Int32
   fft_len : Int32
-  center : Bool
+  placement : Placement
+  boundary : Int32
   padding : Padding
   pad_end : Bool
   scaling : Scaling
   onesided : Bool
 }
 pub fn StftConfig::librosa(fft_len? : Int32, hop? : Int32, win_len? : Int32, window? : FixedArray[Double], padding? : Padding) -> Self raise @fft.FftError
-pub fn StftConfig::new(window~ : FixedArray[Double], hop~ : Int32, fft_len? : Int32, center? : Bool, padding? : Padding, pad_end? : Bool, scaling? : Scaling, onesided? : Bool) -> Self raise @fft.FftError
+pub fn StftConfig::new(window~ : FixedArray[Double], hop~ : Int32, fft_len? : Int32, placement? : Placement, boundary? : Int32, padding? : Padding, pad_end? : Bool, scaling? : Scaling, onesided? : Bool) -> Self raise @fft.FftError
 pub fn StftConfig::scipy(segment? : Int32, overlap? : Int32, fft_len? : Int32, window? : FixedArray[Double]) -> Self raise @fft.FftError
 
 type StftStream
@@ -67,6 +76,8 @@ pub fn StftStream::last_produced(Self) -> Int32
 pub fn StftStream::new(StftConfig) -> Self raise @fft.FftError
 pub fn StftStream::reset(Self) -> Unit
 pub fn StftStream::step(Self, ArrayView[Double], MutArrayView[Double], end~ : Bool) -> @fft.Status raise @fft.FftError
+
+type Synthesis
 
 // Type aliases
 

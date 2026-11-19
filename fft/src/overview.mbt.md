@@ -49,10 +49,14 @@ test "the spectrum of four samples" {
   fault, and its `reason` text is for people.
 - **Streams.** `stft.StftStream`, `stft.IstftStream`, `conv.OverlapAdd` and
   `conv.OverlapSave` take input in pieces with the `step` contract of
-  gaato/codecs and give the same output however it is split.
+  [gaato/codecs](https://github.com/gaato/codecs.mbt/blob/main/CONTRACT.md)
+  and give the same output however it is split.
 - **Your complex type.** `ComplexCodec` and `view` read and write
   interleaved values as any complex type of yours.
 
+The reasons behind these choices, and the accuracy and speed measured, are
+in [DESIGN.md](https://github.com/gaato/transforms.mbt/blob/main/fft/DESIGN.md).
+
 ## License
 
-Apache-2.0
+[Apache-2.0](https://github.com/gaato/transforms.mbt/blob/main/fft/LICENSE)

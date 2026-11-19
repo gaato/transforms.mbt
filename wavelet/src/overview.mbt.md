@@ -40,6 +40,9 @@ test "a grid holds one value per cell" {
   or replace bands); the inverse transforms check that the bands fit.
 - **Errors.** Every misuse raises `WaveletError` when the call starts.
 
+The reasons behind these choices are in
+[DESIGN.md](https://github.com/gaato/transforms.mbt/blob/main/wavelet/DESIGN.md).
+
 ## License
 
-Apache-2.0
+[Apache-2.0](https://github.com/gaato/transforms.mbt/blob/main/wavelet/LICENSE)

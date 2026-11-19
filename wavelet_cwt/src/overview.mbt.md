@@ -1,6 +1,7 @@
 # gaato/wavelet_cwt
 
-Continuous wavelet and Stockwell transforms for MoonBit, on gaato/fft:
+Continuous wavelet and Stockwell transforms for MoonBit, on
+[gaato/fft](https://github.com/gaato/transforms.mbt/tree/main/fft):
 PyWavelets' continuous families and MATLAB's analytic wavelets (analytic
 Morlet, generalized Morse, bump), scales and frequencies, the cone of
 influence and the inverse transform.
@@ -43,6 +44,9 @@ test "a scalogram of two scales and two samples" {
 - **Errors.** Every misuse raises `CwtError` when the call starts, from
   both packages.
 
+The reasons behind these choices are in
+[DESIGN.md](https://github.com/gaato/transforms.mbt/blob/main/wavelet_cwt/DESIGN.md).
+
 ## License
 
-Apache-2.0
+[Apache-2.0](https://github.com/gaato/transforms.mbt/blob/main/wavelet_cwt/LICENSE)

@@ -374,7 +374,7 @@ pub fn convolve_n(
 ///|
 /// The block engine behind both streams: a fixed kernel, blocks of
 /// `block` input samples, transforms of l = next_fast_len(block + m - 1).
-struct Fir {
+priv struct Fir {
   m : Int32
   block : Int32
   l : Int32

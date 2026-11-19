@@ -179,3 +179,75 @@ test "conditions that cannot hold are refused" {
   }
   assert_true(nola is Some(NolaViolated(..)))
 }
+
+///|
+test "a frame stream says how much room a frame needs" {
+  let config = @stft.StftConfig::scipy(segment=16)
+  let s = @stft.StftStream::new(config)
+  let x = signal()
+  let small = FixedArray::make(s.room_needed() - 1, 0.0)
+  let mut rest = x[:]
+  // Less room than a frame makes no progress once a frame is ready.
+  let first = s.step(rest, small.mut_view(), end=true)
+  rest = rest[s.last_consumed():]
+  assert_eq(first, NeedMoreOutput)
+  assert_eq(s.last_produced(), 0)
+  let room = FixedArray::make(s.room_needed(), 0.0)
+  let got = []
+  for ;; {
+    let status = s.step(rest, room.mut_view(), end=true)
+    rest = rest[s.last_consumed():]
+    assert_true(s.last_produced() > 0 || status == Done)
+    for i in 0..<s.last_produced() {
+      got.push(room[i])
+    }
+    if status == Done {
+      break
+    }
+  }
+  // What the stream wrote is a spectrogram equal to the one-shot result.
+  let streamed = @stft.Spectrogram::from_frames(got[:], fft_len=16)
+  assert_true(
+    same_bits(
+      Array::from_iter(streamed.to_frames().iter()),
+      @stft.stft(x[:], config).to_frames()[:],
+    ),
+  )
+}
+
+///|
+test "an inverse stream's error sticks until reset" {
+  let config = @stft.StftConfig::scipy(segment=16)
+  let s = @stft.IstftStream::new(config)
+  let out = FixedArray::make(1000, 0.0)
+  let partial = FixedArray::make(5, 0.0)
+  let step = (input : ArrayView[Double], end : Bool) => {
+    try s.step(input, out.mut_view(), end~) catch {
+      e => Some(e)
+    } noraise {
+      _ => None
+    }
+  }
+  assert_true(
+    step(partial[:], true) is Some(InvalidParameter(name="input", ..)),
+  )
+  assert_eq(s.last_consumed(), 5)
+  assert_true(
+    step(partial[:], false) is Some(InvalidParameter(name="input", ..)),
+  )
+  assert_eq(s.last_consumed(), 0)
+  s.reset()
+  assert_true(step(partial[:], false) is None)
+  let two_sided = @stft.StftConfig::new(
+    window=@window.make(Hann, 16, Periodic),
+    hop=4,
+    onesided=false,
+  )
+  let refused = try {
+    ignore(@stft.IstftStream::new(two_sided))
+    None
+  } catch {
+    e => Some(e)
+  }
+  assert_true(refused is Some(InvalidParameter(name="config", ..)))
+}

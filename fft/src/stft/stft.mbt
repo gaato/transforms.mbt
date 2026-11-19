@@ -45,9 +45,10 @@ pub(all) enum Placement {
 ///|
 /// Every convention of an STFT, explicit. The two presets build the
 /// configurations that reproduce SciPy and librosa, and are tested against
-/// them.
+/// them. The window is read through `window()`: a configuration is checked
+/// when it is built, so its window cannot be changed afterwards.
 pub struct StftConfig {
-  window : FixedArray[Double]
+  priv window : FixedArray[Double]
   hop : Int32
   /// At least the window's length.
   fft_len : Int32
@@ -199,6 +200,12 @@ pub fn StftConfig::librosa(
 }
 
 ///|
+/// The analysis window, read-only.
+pub fn StftConfig::window(self : StftConfig) -> ArrayView[Double] {
+  self.window[:]
+}
+
+///|
 fn StftConfig::offset(self : StftConfig) -> Int32 {
   match self.placement {
     Start => 0
@@ -332,12 +339,109 @@ fn padded(
 }
 
 ///|
-/// Frames × frequency bins of complex values. The storage order is not
-/// part of the API: read with `at`, or copy out with `to_bin_major`.
+/// Frames × frequency bins of complex values, with the FFT length they
+/// come from and whether they are one-sided: the fft_len/2 + 1 nonnegative
+/// frequencies of real samples, or all fft_len frequencies. The two can
+/// have the same number of bins (fft_len 2), and they are inverted
+/// differently (`istft`, `istft_complex`), so the spectrogram records
+/// which it is.
+///
+/// The storage order is not part of the API. Build one with `new`,
+/// `from_frames` or `from_bin_major`; read with `at`, write with `set`
+/// (to mask or denoise before inverting), copy out with `to_frames` or
+/// `to_bin_major`.
 struct Spectrogram {
   frames : Int32
+  fft_len : Int32
+  onesided : Bool
   bins : Int32
+  /// Frame-major interleaved values.
   data : FixedArray[Double]
+}
+
+///|
+fn bin_count(fft_len : Int32, onesided : Bool) -> Int32 {
+  if onesided {
+    fft_len / 2 + 1
+  } else {
+    fft_len
+  }
+}
+
+///|
+fn check_layout(frames : Int32, fft_len : Int32) -> Unit raise @fft.FftError {
+  guard frames >= 0 else {
+    raise @fft.InvalidParameter(name="frames", reason="negative: \{frames}")
+  }
+  guard fft_len >= 1 else { raise @fft.InvalidLength(fft_len) }
+}
+
+///|
+/// A spectrogram of zeros.
+pub fn Spectrogram::new(
+  frames~ : Int32,
+  fft_len~ : Int32,
+  onesided~ : Bool = true,
+) -> Spectrogram raise @fft.FftError {
+  check_layout(frames, fft_len)
+  let bins = bin_count(fft_len, onesided)
+  {
+    frames,
+    fft_len,
+    onesided,
+    bins,
+    data: FixedArray::make(2 * frames * bins, 0.0),
+  }
+}
+
+///|
+/// A spectrogram from interleaved values frame after frame, each frame
+/// all its bins: the layout `StftStream` writes and `IstftStream` reads.
+pub fn Spectrogram::from_frames(
+  values : ArrayView[Double],
+  fft_len~ : Int32,
+  onesided~ : Bool = true,
+) -> Spectrogram raise @fft.FftError {
+  check_layout(0, fft_len)
+  let bins = bin_count(fft_len, onesided)
+  guard values.length() % (2 * bins) == 0 else {
+    raise @fft.InvalidParameter(
+      name="values",
+      reason="\{values.length()} values are not whole frames of \{2 * bins}",
+    )
+  }
+  {
+    frames: values.length() / (2 * bins),
+    fft_len,
+    onesided,
+    bins,
+    data: FixedArray::from_iter(values.iter()),
+  }
+}
+
+///|
+/// A spectrogram from interleaved values bin after bin, each bin all its
+/// frames: the layout of SciPy's and librosa's arrays, and of
+/// `to_bin_major`.
+pub fn Spectrogram::from_bin_major(
+  values : ArrayView[Double],
+  frames~ : Int32,
+  fft_len~ : Int32,
+  onesided~ : Bool = true,
+) -> Spectrogram raise @fft.FftError {
+  check_layout(frames, fft_len)
+  let bins = bin_count(fft_len, onesided)
+  guard values.length() == 2 * frames * bins else {
+    raise @fft.ShapeMismatch(expected=2 * frames * bins, got=values.length())
+  }
+  let data = FixedArray::make(values.length(), 0.0)
+  for i in 0..<values.length() {
+    let c = i / 2
+    let bin = c / frames
+    let frame = c % frames
+    data[2 * (frame * bins + bin) + i % 2] = values[i]
+  }
+  { frames, fft_len, onesided, bins, data, }
 }
 
 ///|
@@ -346,23 +450,62 @@ pub fn Spectrogram::frames(self : Spectrogram) -> Int32 {
 }
 
 ///|
+/// fft_len/2 + 1 when one-sided, fft_len otherwise.
 pub fn Spectrogram::bins(self : Spectrogram) -> Int32 {
   self.bins
 }
 
 ///|
+pub fn Spectrogram::fft_len(self : Spectrogram) -> Int32 {
+  self.fft_len
+}
+
+///|
+pub fn Spectrogram::onesided(self : Spectrogram) -> Bool {
+  self.onesided
+}
+
+///|
+fn Spectrogram::index(self : Spectrogram, frame : Int32, bin : Int32) -> Int32 {
+  guard frame >= 0 && frame < self.frames && bin >= 0 && bin < self.bins else {
+    abort(
+      "Spectrogram: (\{frame}, \{bin}) outside \{self.frames} × \{self.bins}",
+    )
+  }
+  2 * (frame * self.bins + bin)
+}
+
+///|
+/// The value at a frame and bin, as (re, im); aborts outside the
+/// spectrogram, as array indexing does.
 pub fn Spectrogram::at(
   self : Spectrogram,
   frame : Int32,
   bin : Int32,
 ) -> (Double, Double) {
-  guard frame >= 0 && frame < self.frames && bin >= 0 && bin < self.bins else {
-    abort(
-      "Spectrogram::at: (\{frame}, \{bin}) outside \{self.frames} × \{self.bins}",
-    )
-  }
-  let i = 2 * (frame * self.bins + bin)
+  let i = self.index(frame, bin)
   (self.data[i], self.data[i + 1])
+}
+
+///|
+/// Replaces the value at a frame and bin. In a one-sided spectrogram the
+/// imaginary parts at frequency 0 and, for even fft_len, at fft_len/2 do
+/// not reach `istft`'s real result, as in NumPy's `irfft`.
+pub fn Spectrogram::set(
+  self : Spectrogram,
+  frame : Int32,
+  bin : Int32,
+  value : (Double, Double),
+) -> Unit {
+  let i = self.index(frame, bin)
+  self.data[i] = value.0
+  self.data[i + 1] = value.1
+}
+
+///|
+/// The values frame after frame, interleaved: what `from_frames` takes.
+pub fn Spectrogram::to_frames(self : Spectrogram) -> FixedArray[Double] {
+  self.data.copy()
 }
 
 ///|
@@ -379,7 +522,7 @@ pub fn Spectrogram::to_bin_major(self : Spectrogram) -> FixedArray[Double] {
 
 ///|
 /// The per-frame analysis: window, transform, scale.
-struct Analysis {
+priv struct Analysis {
   config : StftConfig
   real : @fft.RealPlan
   frame : FixedArray[Double]
@@ -443,12 +586,12 @@ pub fn stft(
   for t in 0..<frames {
     analysis.run(p[:], t * config.hop, data.mut_view(), 2 * t * bins)
   }
-  { frames, bins, data, }
+  { frames, fft_len: config.fft_len, onesided: config.onesided, bins, data, }
 }
 
 ///|
 /// The STFT of interleaved complex samples: always all fft_len
-/// frequencies, whatever `onesided` says.
+/// frequencies, whatever `onesided` says. Invert it with `istft_complex`.
 pub fn stft_complex(
   x : ArrayView[Double],
   config : StftConfig,
@@ -479,7 +622,7 @@ pub fn stft_complex(
       data[2 * t * n + i] = frame[i] * f
     }
   }
-  { frames, bins: n, data, }
+  { frames, fft_len: n, onesided: false, bins: n, data, }
 }
 
 ///|
@@ -500,7 +643,7 @@ fn check_nola(config : StftConfig) -> Unit raise @fft.FftError {
 
 ///|
 /// The per-frame synthesis: unscale, inverse transform, window.
-struct Synthesis {
+priv struct Synthesis {
   config : StftConfig
   real : @fft.RealPlan
   spectrum : FixedArray[Double]
@@ -559,27 +702,24 @@ fn normalised(acc : Double, wsum : Double) -> Double {
 /// The least-squares inverse by weighted overlap-add, as SciPy's `istft`
 /// and librosa's: the boundary is trimmed from both ends; `length` instead
 /// takes that many samples after the leading boundary, zero-padding if
-/// short (librosa's `length`). Raises `NolaViolated` when the window and
+/// short (librosa's `length`). The spectrogram must be one-sided (from
+/// real samples) and have the configuration's fft_len; a two-sided one is
+/// inverted by `istft_complex`. Raises `NolaViolated` when the window and
 /// hop cannot recover the signal.
 pub fn istft(
   spectrogram : Spectrogram,
   config : StftConfig,
   length? : Int32,
 ) -> FixedArray[Double] raise @fft.FftError {
-  guard spectrogram.bins == config.bins() else {
-    raise @fft.ShapeMismatch(expected=config.bins(), got=spectrogram.bins)
+  guard spectrogram.onesided else {
+    raise @fft.InvalidParameter(
+      name="spectrogram",
+      reason="two-sided (all fft_len frequencies); invert it with istft_complex",
+    )
   }
-  if length is Some(n) && n < 0 {
-    raise @fft.InvalidParameter(name="length", reason="negative: \{n}")
-  }
-  check_nola(config)
+  check_inverse(spectrogram, config, length)
   let frames = spectrogram.frames
-
-  let total = if frames == 0 {
-    0
-  } else {
-    (frames - 1) * config.hop + config.extent()
-  }
+  let total = span(frames, config)
   let acc = FixedArray::make(total, 0.0)
   let wsum = FixedArray::make(total, 0.0)
   let synthesis = Synthesis::new(config)
@@ -592,16 +732,98 @@ pub fn istft(
       t * config.hop,
     )
   }
+  trimmed(acc, wsum, config, length, 1)
+}
+
+///|
+/// The inverse of `stft_complex`: interleaved complex samples, by the same
+/// weighted overlap-add as `istft` (SciPy's `istft` with
+/// `input_onesided=False`). The spectrogram must be two-sided.
+pub fn istft_complex(
+  spectrogram : Spectrogram,
+  config : StftConfig,
+  length? : Int32,
+) -> FixedArray[Double] raise @fft.FftError {
+  guard !spectrogram.onesided else {
+    raise @fft.InvalidParameter(
+      name="spectrogram",
+      reason="one-sided, so from real samples; invert it with istft",
+    )
+  }
+  check_inverse(spectrogram, config, length)
+  let n = config.fft_len
+  let frames = spectrogram.frames
+  let total = span(frames, config)
+  let acc = FixedArray::make(2 * total, 0.0)
+  let wsum = FixedArray::make(total, 0.0)
+  let plan = @fft.ComplexPlan::new(n)
+  let frame = FixedArray::make(2 * n, 0.0)
+  let unfactor = 1.0 / config.factor()
+  let off = config.offset()
+  for t in 0..<frames {
+    for i in 0..<(2 * n) {
+      frame[i] = spectrogram.data[2 * t * n + i] * unfactor
+    }
+    plan.inverse(frame)
+    for j, w in config.window {
+      let k = t * config.hop + off + j
+      acc[2 * k] = acc[2 * k] + frame[2 * (off + j)] * w
+      acc[2 * k + 1] = acc[2 * k + 1] + frame[2 * (off + j) + 1] * w
+      wsum[k] = wsum[k] + w * w
+    }
+  }
+  trimmed(acc, wsum, config, length, 2)
+}
+
+///|
+/// What both inverses check before any work.
+fn check_inverse(
+  spectrogram : Spectrogram,
+  config : StftConfig,
+  length : Int32?,
+) -> Unit raise @fft.FftError {
+  guard spectrogram.fft_len == config.fft_len else {
+    raise @fft.InvalidParameter(
+      name="spectrogram",
+      reason="fft_len \{spectrogram.fft_len} for a configuration of \{config.fft_len}",
+    )
+  }
+  if length is Some(n) && n < 0 {
+    raise @fft.InvalidParameter(name="length", reason="negative: \{n}")
+  }
+  check_nola(config)
+}
+
+///|
+/// Samples the overlap-added frames span, boundary included.
+fn span(frames : Int32, config : StftConfig) -> Int32 {
+  if frames == 0 {
+    0
+  } else {
+    (frames - 1) * config.hop + config.extent()
+  }
+}
+
+///|
+/// The normalised overlap-add without its boundary, or `length` samples
+/// after the leading boundary; `width` values per sample.
+fn trimmed(
+  acc : FixedArray[Double],
+  wsum : FixedArray[Double],
+  config : StftConfig,
+  length : Int32?,
+  width : Int32,
+) -> FixedArray[Double] {
+  let total = wsum.length()
   let b = config.boundary
   let len = match length {
     Some(n) => n
     None => if total > 2 * b { total - 2 * b } else { 0 }
   }
-
-  FixedArray::makei(len, i => {
-    let k = b + i
+  FixedArray::makei(len * width, i => {
+    let k = b + i / width
     if k < total {
-      normalised(acc[k], wsum[k])
+      normalised(acc[b * width + i], wsum[k])
     } else {
       0.0
     }
@@ -612,7 +834,11 @@ pub fn istft(
 /// An STFT over samples that arrive in pieces, with the contract of the
 /// codecs' `step`: the output receives whole frames of 2·bins values, in
 /// the order `stft` gives them, and the result does not depend on how the
-/// input is split. Periodic boundary padding needs the whole signal and is
+/// input is split. As in gaato/codec_image, which writes whole rows,
+/// `NeedMoreOutput` means the next frame does not fit, and a call with
+/// `room_needed()` values of room always makes progress or returns
+/// `NeedMoreInput`. `Spectrogram::from_frames` makes a spectrogram of what
+/// was written. Periodic boundary padding needs the whole signal and is
 /// refused.
 struct StftStream {
   config : StftConfig
@@ -783,6 +1009,13 @@ pub fn StftStream::step(
 }
 
 ///|
+/// The values one frame takes in the output, 2·bins: less room than this
+/// makes no progress.
+pub fn StftStream::room_needed(self : StftStream) -> Int32 {
+  2 * self.config.bins()
+}
+
+///|
 pub fn StftStream::last_consumed(self : StftStream) -> Int32 {
   self.consumed
 }
@@ -810,7 +1043,9 @@ pub fn StftStream::reset(self : StftStream) -> Unit {
 ///|
 /// The inverse STFT over frames that arrive in pieces: input is frames of
 /// 2·bins values (split anywhere), output is samples, the same as `istft`
-/// without `length`.
+/// without `length`. The configuration must be one-sided: the frames are
+/// those of real samples. An error sticks, as the codecs' do: every later
+/// call raises it again, consuming and writing nothing, until `reset`.
 struct IstftStream {
   config : StftConfig
   synthesis : Synthesis
@@ -824,12 +1059,19 @@ struct IstftStream {
   /// The next padded index to write out.
   mut next : Int32
   mut done : Bool
+  mut failed : @fft.FftError?
   mut consumed : Int32
   mut produced : Int32
 }
 
 ///|
 pub fn IstftStream::new(config : StftConfig) -> IstftStream raise @fft.FftError {
+  guard config.onesided else {
+    raise @fft.InvalidParameter(
+      name="config",
+      reason="two-sided: the inverse stream takes the one-sided frames of real samples",
+    )
+  }
   check_nola(config)
   {
     config,
@@ -842,6 +1084,7 @@ pub fn IstftStream::new(config : StftConfig) -> IstftStream raise @fft.FftError 
     frames: 0,
     next: config.boundary,
     done: false,
+    failed: None,
     consumed: 0,
     produced: 0,
   }
@@ -895,6 +1138,9 @@ pub fn IstftStream::step(
 ) -> @fft.Status raise @fft.FftError {
   self.consumed = 0
   self.produced = 0
+  if self.failed is Some(e) {
+    raise e
+  }
   if self.done {
     return Done
   }
@@ -930,10 +1176,12 @@ pub fn IstftStream::step(
     }
     if end {
       guard self.filled == 0 else {
-        raise @fft.InvalidParameter(
+        let e = @fft.InvalidParameter(
           name="input",
           reason="ended inside a frame of \{self.frame.length()} values",
         )
+        self.failed = Some(e)
+        raise e
       }
       self.done = true
       return Done
@@ -962,6 +1210,7 @@ pub fn IstftStream::reset(self : IstftStream) -> Unit {
   self.frames = 0
   self.next = self.config.boundary
   self.done = false
+  self.failed = None
   self.consumed = 0
   self.produced = 0
 }

@@ -9,6 +9,8 @@ import {
 // Values
 pub fn istft(Spectrogram, StftConfig, length? : Int32) -> FixedArray[Double] raise @fft.FftError
 
+pub fn istft_complex(Spectrogram, StftConfig, length? : Int32) -> FixedArray[Double] raise @fft.FftError
+
 pub fn stft(ArrayView[Double], StftConfig) -> Spectrogram raise @fft.FftError
 
 pub fn stft_complex(ArrayView[Double], StftConfig) -> Spectrogram raise @fft.FftError
@@ -16,8 +18,6 @@ pub fn stft_complex(ArrayView[Double], StftConfig) -> Spectrogram raise @fft.Fft
 // Errors
 
 // Types and methods
-type Analysis
-
 type IstftStream
 pub fn IstftStream::last_consumed(Self) -> Int32
 pub fn IstftStream::last_produced(Self) -> Int32
@@ -52,11 +52,17 @@ pub(all) enum Scaling {
 type Spectrogram
 pub fn Spectrogram::at(Self, Int32, Int32) -> (Double, Double)
 pub fn Spectrogram::bins(Self) -> Int32
+pub fn Spectrogram::fft_len(Self) -> Int32
 pub fn Spectrogram::frames(Self) -> Int32
+pub fn Spectrogram::from_bin_major(ArrayView[Double], frames~ : Int32, fft_len~ : Int32, onesided? : Bool) -> Self raise @fft.FftError
+pub fn Spectrogram::from_frames(ArrayView[Double], fft_len~ : Int32, onesided? : Bool) -> Self raise @fft.FftError
+pub fn Spectrogram::new(frames~ : Int32, fft_len~ : Int32, onesided? : Bool) -> Self raise @fft.FftError
+pub fn Spectrogram::onesided(Self) -> Bool
+pub fn Spectrogram::set(Self, Int32, Int32, (Double, Double)) -> Unit
 pub fn Spectrogram::to_bin_major(Self) -> FixedArray[Double]
+pub fn Spectrogram::to_frames(Self) -> FixedArray[Double]
 
 pub struct StftConfig {
-  window : FixedArray[Double]
   hop : Int32
   fft_len : Int32
   placement : Placement
@@ -65,19 +71,20 @@ pub struct StftConfig {
   pad_end : Bool
   scaling : Scaling
   onesided : Bool
+  // private fields
 }
 pub fn StftConfig::librosa(fft_len? : Int32, hop? : Int32, win_len? : Int32, window? : FixedArray[Double], padding? : Padding) -> Self raise @fft.FftError
 pub fn StftConfig::new(window~ : FixedArray[Double], hop~ : Int32, fft_len? : Int32, placement? : Placement, boundary? : Int32, padding? : Padding, pad_end? : Bool, scaling? : Scaling, onesided? : Bool) -> Self raise @fft.FftError
 pub fn StftConfig::scipy(segment? : Int32, overlap? : Int32, fft_len? : Int32, window? : FixedArray[Double]) -> Self raise @fft.FftError
+pub fn StftConfig::window(Self) -> ArrayView[Double]
 
 type StftStream
 pub fn StftStream::last_consumed(Self) -> Int32
 pub fn StftStream::last_produced(Self) -> Int32
 pub fn StftStream::new(StftConfig) -> Self raise @fft.FftError
 pub fn StftStream::reset(Self) -> Unit
+pub fn StftStream::room_needed(Self) -> Int32
 pub fn StftStream::step(Self, ArrayView[Double], MutArrayView[Double], end~ : Bool) -> @fft.Status raise @fft.FftError
-
-type Synthesis
 
 // Type aliases
 

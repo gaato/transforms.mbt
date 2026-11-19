@@ -158,12 +158,80 @@ pub(all) enum Normalization {
 
 ///|
 /// Scales × time of complex coefficients. The storage order is not part of
-/// the API: read with `at`.
+/// the API: build one with `from_scale_major`, read with `at`, write with
+/// `set` (to mask before `icwt`), copy out with `to_scale_major`.
 struct Scalogram {
   scales : FixedArray[Double]
   frequencies : FixedArray[Double]
   len : Int32
+  /// Scale-major interleaved values.
   data : FixedArray[Double]
+}
+
+///|
+/// A scalogram from interleaved values scale after scale, each scale all
+/// its samples, with the frequency each scale reads as (from
+/// `scale_to_frequency`). Scales are positive and finite.
+pub fn Scalogram::from_scale_major(
+  values : ArrayView[Double],
+  scales~ : ArrayView[Double],
+  frequencies~ : ArrayView[Double],
+) -> Scalogram raise CwtError {
+  guard scales.length() >= 1 else {
+    raise InvalidParameter(name="scales", reason="empty")
+  }
+  for s in scales {
+    guard s > 0.0 && s - s == 0.0 else { raise InvalidScale(s) }
+  }
+  guard frequencies.length() == scales.length() else {
+    raise ShapeMismatch(expected=scales.length(), got=frequencies.length())
+  }
+  let width = 2 * scales.length()
+  guard values.length() % width == 0 else {
+    raise InvalidParameter(
+      name="values",
+      reason="\{values.length()} values are not whole samples of \{scales.length()} scales",
+    )
+  }
+  {
+    scales: FixedArray::from_iter(scales.iter()),
+    frequencies: FixedArray::from_iter(frequencies.iter()),
+    len: values.length() / width,
+    data: FixedArray::from_iter(values.iter()),
+  }
+}
+
+///|
+/// The same values scale after scale, interleaved: what `from_scale_major`
+/// takes.
+pub fn Scalogram::to_scale_major(self : Scalogram) -> FixedArray[Double] {
+  self.data.copy()
+}
+
+///|
+fn Scalogram::index(self : Scalogram, scale_index : Int32, t : Int32) -> Int32 {
+  guard scale_index >= 0 &&
+    scale_index < self.scales.length() &&
+    t >= 0 &&
+    t < self.len else {
+    abort(
+      "Scalogram: (\{scale_index}, \{t}) outside \{self.scales.length()} × \{self.len}",
+    )
+  }
+  2 * (scale_index * self.len + t)
+}
+
+///|
+/// Replaces the coefficient at a scale and time.
+pub fn Scalogram::set(
+  self : Scalogram,
+  scale_index : Int32,
+  t : Int32,
+  value : (Double, Double),
+) -> Unit {
+  let i = self.index(scale_index, t)
+  self.data[i] = value.0
+  self.data[i + 1] = value.1
 }
 
 ///|
@@ -184,13 +252,15 @@ pub fn Scalogram::length(self : Scalogram) -> Int32 {
 }
 
 ///|
+/// The coefficient at a scale and time, as (re, im); aborts outside the
+/// scalogram, as array indexing does.
 pub fn Scalogram::at(
   self : Scalogram,
   scale_index : Int32,
   t : Int32,
 ) -> (Double, Double) {
-  ignore((self, scale_index, t))
-  ...
+  let i = self.index(scale_index, t)
+  (self.data[i], self.data[i + 1])
 }
 
 ///|

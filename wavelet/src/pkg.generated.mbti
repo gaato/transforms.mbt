@@ -52,7 +52,7 @@ pub(all) suberror WaveletError {
 }
 
 // Types and methods
-pub struct Decomposition {
+pub(all) struct Decomposition {
   approx : FixedArray[Double]
   details : Array[FixedArray[Double]]
   signal_len : Int32
@@ -98,7 +98,7 @@ pub(all) enum MraTransform {
   Dwt
 }
 
-pub struct NdDecomposition {
+pub(all) struct NdDecomposition {
   approx : Grid
   details : Array[Array[Subband]]
   signal_shape : FixedArray[Int32]
@@ -110,12 +110,12 @@ pub(all) enum Part {
   Detail
 }
 
-pub struct Subband {
+pub(all) struct Subband {
   key : FixedArray[Part]
   coefficients : Grid
 }
 
-pub struct SwtLevel {
+pub(all) struct SwtLevel {
   approx : FixedArray[Double]
   detail : FixedArray[Double]
 }

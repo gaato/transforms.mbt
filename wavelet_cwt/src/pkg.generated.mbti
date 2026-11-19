@@ -71,8 +71,11 @@ pub(all) enum Normalization {
 type Scalogram
 pub fn Scalogram::at(Self, Int32, Int32) -> (Double, Double)
 pub fn Scalogram::frequencies(Self) -> ArrayView[Double]
+pub fn Scalogram::from_scale_major(ArrayView[Double], scales~ : ArrayView[Double], frequencies~ : ArrayView[Double]) -> Self raise CwtError
 pub fn Scalogram::length(Self) -> Int32
 pub fn Scalogram::scales(Self) -> ArrayView[Double]
+pub fn Scalogram::set(Self, Int32, Int32, (Double, Double)) -> Unit
+pub fn Scalogram::to_scale_major(Self) -> FixedArray[Double]
 
 // Type aliases
 

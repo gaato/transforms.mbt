@@ -2,13 +2,13 @@
 package "gaato/wavelet_cwt/stockwell"
 
 import {
-  "gaato/fft",
+  "gaato/wavelet_cwt",
 }
 
 // Values
-pub fn istockwell(StockwellSpectrum) -> FixedArray[Double] raise @fft.FftError
+pub fn istockwell(StockwellSpectrum) -> FixedArray[Double] raise @wavelet_cwt.CwtError
 
-pub fn stockwell(ArrayView[Double], min_freq? : Int32, max_freq? : Int32, gamma? : Double) -> StockwellSpectrum raise @fft.FftError
+pub fn stockwell(ArrayView[Double], min_freq? : Int32, max_freq? : Int32, gamma? : Double) -> StockwellSpectrum raise @wavelet_cwt.CwtError
 
 // Errors
 
@@ -16,7 +16,10 @@ pub fn stockwell(ArrayView[Double], min_freq? : Int32, max_freq? : Int32, gamma?
 type StockwellSpectrum
 pub fn StockwellSpectrum::at(Self, Int32, Int32) -> (Double, Double)
 pub fn StockwellSpectrum::frequencies(Self) -> ArrayView[Int32]
+pub fn StockwellSpectrum::from_frequency_major(ArrayView[Double], frequencies~ : ArrayView[Int32]) -> Self raise @wavelet_cwt.CwtError
 pub fn StockwellSpectrum::length(Self) -> Int32
+pub fn StockwellSpectrum::set(Self, Int32, Int32, (Double, Double)) -> Unit
+pub fn StockwellSpectrum::to_frequency_major(Self) -> FixedArray[Double]
 
 // Type aliases
 

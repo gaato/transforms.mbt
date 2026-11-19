@@ -178,8 +178,10 @@ pub fn idwt(
 
 ///|
 /// A multilevel decomposition in PyWavelets' order: the coarsest
-/// approximation, then details from coarsest to finest.
-pub struct Decomposition {
+/// approximation, then details from coarsest to finest. Callers may build
+/// one (to threshold or replace bands before `waverec`); whether the band
+/// lengths fit depends on the wavelet and mode, so `waverec` checks them.
+pub(all) struct Decomposition {
   approx : FixedArray[Double]
   details : Array[FixedArray[Double]]
   /// Length of the signal, for reconstruction to the same length.
@@ -249,8 +251,9 @@ pub fn upcoef(
 }
 
 ///|
-/// One level of the stationary (undecimated) transform.
-pub struct SwtLevel {
+/// One level of the stationary (undecimated) transform. Callers may build
+/// one; `iswt` checks that the lengths agree.
+pub(all) struct SwtLevel {
   approx : FixedArray[Double]
   detail : FixedArray[Double]
 }
@@ -347,7 +350,8 @@ pub fn Grid::new(
 ///|
 /// One subband of an N-D level: which filter ran along each transformed
 /// axis (PyWavelets' key "ad" is [Approx, Detail]) and its coefficients.
-pub struct Subband {
+/// Callers may build one; `idwtn` checks that the subbands fit together.
+pub(all) struct Subband {
   key : FixedArray[Part]
   coefficients : Grid
 }
@@ -378,8 +382,9 @@ pub fn idwtn(
 
 ///|
 /// A multilevel N-D decomposition: the coarsest approximation and, per
-/// level from coarsest to finest, the 2^d - 1 detail subbands.
-pub struct NdDecomposition {
+/// level from coarsest to finest, the 2^d - 1 detail subbands. Callers may
+/// build one; `waverecn` checks that the subbands fit together.
+pub(all) struct NdDecomposition {
   approx : Grid
   details : Array[Array[Subband]]
   signal_shape : FixedArray[Int32]

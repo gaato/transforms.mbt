@@ -56,11 +56,13 @@ pub fn[C] view(
 }
 
 ///|
+/// The number of complex values in view.
 pub fn[C] ComplexView::length(self : ComplexView[C]) -> Int32 {
   self.len
 }
 
 ///|
+/// The k-th complex value as the caller's type; aborts outside the view.
 #alias("_[_]")
 pub fn[C] ComplexView::get(self : ComplexView[C], k : Int32) -> C {
   guard k >= 0 && k < self.len else { abort("index out of bounds") }
@@ -69,6 +71,7 @@ pub fn[C] ComplexView::get(self : ComplexView[C], k : Int32) -> C {
 }
 
 ///|
+/// Writes the k-th complex value; aborts outside the view.
 #alias("_[_]=_")
 pub fn[C] ComplexView::set(self : ComplexView[C], k : Int32, z : C) -> Unit {
   guard k >= 0 && k < self.len else { abort("index out of bounds") }

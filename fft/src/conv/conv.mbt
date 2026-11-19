@@ -11,6 +11,8 @@ pub(all) enum Mode {
 }
 
 ///|
+/// How a convolution is computed: by direct sums, by FFT, or chosen by
+/// the sizes (`Auto`). The result is the same up to rounding.
 #non_exhaustive
 #derive(Eq, Debug)
 pub(all) enum Method {
@@ -597,6 +599,8 @@ pub fn OverlapAdd::new(
 }
 
 ///|
+/// Convolves the next piece of input, writing what it determines; see the
+/// type's contract. `end` says the input is complete.
 pub fn OverlapAdd::step(
   self : OverlapAdd,
   input : ArrayView[Double],
@@ -607,11 +611,13 @@ pub fn OverlapAdd::step(
 }
 
 ///|
+/// The input values the last `step` consumed.
 pub fn OverlapAdd::last_consumed(self : OverlapAdd) -> Int32 {
   self.fir.consumed
 }
 
 ///|
+/// The output values the last `step` wrote.
 pub fn OverlapAdd::last_produced(self : OverlapAdd) -> Int32 {
   self.fir.produced
 }
@@ -630,6 +636,7 @@ struct OverlapSave {
 }
 
 ///|
+/// `block` defaults as for `OverlapAdd::new`.
 pub fn OverlapSave::new(
   kernel : ArrayView[Double],
   block? : Int32,
@@ -638,6 +645,8 @@ pub fn OverlapSave::new(
 }
 
 ///|
+/// Convolves the next piece of input, writing what it determines; see the
+/// type's contract. `end` says the input is complete.
 pub fn OverlapSave::step(
   self : OverlapSave,
   input : ArrayView[Double],
@@ -648,11 +657,13 @@ pub fn OverlapSave::step(
 }
 
 ///|
+/// The input values the last `step` consumed.
 pub fn OverlapSave::last_consumed(self : OverlapSave) -> Int32 {
   self.fir.consumed
 }
 
 ///|
+/// The output values the last `step` wrote.
 pub fn OverlapSave::last_produced(self : OverlapSave) -> Int32 {
   self.fir.produced
 }

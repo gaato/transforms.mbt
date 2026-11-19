@@ -21,6 +21,8 @@ struct WaveletPacket {
 }
 
 ///|
+/// The tree over `x`, to `max_level` (the deepest useful level when
+/// omitted).
 pub fn WaveletPacket::new(
   x : ArrayView[Double],
   wavelet : @wavelet.Wavelet,
@@ -32,6 +34,7 @@ pub fn WaveletPacket::new(
 }
 
 ///|
+/// The deepest level of the tree.
 pub fn WaveletPacket::max_level(self : WaveletPacket) -> Int32 {
   self.max_level
 }

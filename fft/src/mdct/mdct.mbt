@@ -23,6 +23,7 @@ struct MdctPlan {
 }
 
 ///|
+/// A plan for n coefficients (blocks of 2n samples), n even.
 pub fn MdctPlan::new(
   n : Int32,
   scale~ : Scale = Orthonormal,
@@ -43,6 +44,7 @@ pub fn MdctPlan::new(
 }
 
 ///|
+/// The number of coefficients per block.
 pub fn MdctPlan::length(self : MdctPlan) -> Int32 {
   self.n
 }

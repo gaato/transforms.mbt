@@ -53,6 +53,7 @@ struct ComplexPlan {
 }
 
 ///|
+/// A plan for transforms of n ≥ 1 complex values.
 pub fn ComplexPlan::new(n : Int32) -> ComplexPlan raise FftError {
   guard n >= 1 else { raise InvalidLength(n) }
   let a = FixedArray::make(2 * n, 0.0)
@@ -74,6 +75,7 @@ pub fn ComplexPlan::new(n : Int32) -> ComplexPlan raise FftError {
 }
 
 ///|
+/// The number of complex values the plan transforms.
 pub fn ComplexPlan::length(self : ComplexPlan) -> Int32 {
   self.n
 }
@@ -180,6 +182,7 @@ struct RealPlan {
 }
 
 ///|
+/// A plan for real transforms of n ≥ 1 values.
 pub fn RealPlan::new(n : Int32) -> RealPlan raise FftError {
   guard n >= 1 else { raise InvalidLength(n) }
   if n % 2 == 0 {
@@ -207,6 +210,7 @@ pub fn RealPlan::new(n : Int32) -> RealPlan raise FftError {
 }
 
 ///|
+/// The number of real values the plan transforms.
 pub fn RealPlan::length(self : RealPlan) -> Int32 {
   self.n
 }

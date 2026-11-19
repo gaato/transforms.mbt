@@ -66,6 +66,9 @@ pub struct StftConfig {
 }
 
 ///|
+/// A configuration with every convention explicit. `fft_len` defaults to
+/// the window's length; the defaults otherwise leave the signal unpadded
+/// and unscaled, keeping the one-sided spectrum.
 pub fn StftConfig::new(
   window~ : FixedArray[Double],
   hop~ : Int32,
@@ -445,6 +448,7 @@ pub fn Spectrogram::from_bin_major(
 }
 
 ///|
+/// The number of frames.
 pub fn Spectrogram::frames(self : Spectrogram) -> Int32 {
   self.frames
 }
@@ -456,11 +460,13 @@ pub fn Spectrogram::bins(self : Spectrogram) -> Int32 {
 }
 
 ///|
+/// The FFT length the frames were transformed with.
 pub fn Spectrogram::fft_len(self : Spectrogram) -> Int32 {
   self.fft_len
 }
 
 ///|
+/// Whether only the fft_len/2 + 1 nonnegative frequencies are kept.
 pub fn Spectrogram::onesided(self : Spectrogram) -> Bool {
   self.onesided
 }
@@ -859,6 +865,7 @@ struct StftStream {
 }
 
 ///|
+/// A stream for `config`; raises for periodic boundary padding.
 pub fn StftStream::new(config : StftConfig) -> StftStream raise @fft.FftError {
   if config.boundary > 0 && config.padding == Periodic {
     raise @fft.InvalidParameter(
@@ -959,6 +966,8 @@ fn StftStream::compact(self : StftStream) -> Unit {
 }
 
 ///|
+/// Consumes samples and writes whole frames; see the type's contract.
+/// `end` says the input is complete.
 pub fn StftStream::step(
   self : StftStream,
   input : ArrayView[Double],
@@ -1016,11 +1025,13 @@ pub fn StftStream::room_needed(self : StftStream) -> Int32 {
 }
 
 ///|
+/// The input samples the last `step` consumed.
 pub fn StftStream::last_consumed(self : StftStream) -> Int32 {
   self.consumed
 }
 
 ///|
+/// The output values the last `step` wrote.
 pub fn StftStream::last_produced(self : StftStream) -> Int32 {
   self.produced
 }
@@ -1065,6 +1076,7 @@ struct IstftStream {
 }
 
 ///|
+/// A stream for a one-sided `config` that passes the NOLA condition.
 pub fn IstftStream::new(config : StftConfig) -> IstftStream raise @fft.FftError {
   guard config.onesided else {
     raise @fft.InvalidParameter(
@@ -1130,6 +1142,8 @@ fn IstftStream::final_end(self : IstftStream, end : Bool) -> Int32 {
 }
 
 ///|
+/// Consumes frame values and writes the samples they complete; see the
+/// type's contract. `end` says the input is complete.
 pub fn IstftStream::step(
   self : IstftStream,
   input : ArrayView[Double],
@@ -1191,11 +1205,13 @@ pub fn IstftStream::step(
 }
 
 ///|
+/// The input values the last `step` consumed.
 pub fn IstftStream::last_consumed(self : IstftStream) -> Int32 {
   self.consumed
 }
 
 ///|
+/// The output samples the last `step` wrote.
 pub fn IstftStream::last_produced(self : IstftStream) -> Int32 {
   self.produced
 }

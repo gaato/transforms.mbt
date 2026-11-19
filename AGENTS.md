@@ -23,3 +23,10 @@
   that script: change the script and rerun it (its docstring has the
   command), or the next run undoes the edit.
 - Run `scripts/gates.sh` before handing work back.
+- Every published module's README is `<module>/src/overview.mbt.md`, with
+  `<module>/README.md` linked to it, and every `pub` declaration has a
+  `///` comment: `scripts/docs_audit.mbtx` checks these rules, which every
+  gaato MoonBit repository shares so each mooncakes.io page reads the
+  same. The script is a byte-for-byte copy of gaato/discord.mbt's; put
+  this repository's settings in `scripts/docs_audit.json` and
+  `scripts/docs_audit.allow`, never in the script.

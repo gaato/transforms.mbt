@@ -46,6 +46,7 @@ pub(all) enum Family {
 }
 
 ///|
+/// How symmetric a wavelet's filters are, as PyWavelets reports it.
 #derive(Eq, Debug)
 pub(all) enum Symmetry {
   Asymmetric
@@ -71,6 +72,7 @@ pub struct Wavelet {
 }
 
 ///|
+/// The wavelet of a family and order.
 pub fn Wavelet::new(family : Family) -> Wavelet raise WaveletError {
   ignore(family)
   ...
@@ -201,6 +203,8 @@ pub fn wavedec(
 }
 
 ///|
+/// The signal a decomposition came from (`pywt.waverec`), cut to its
+/// original length.
 pub fn waverec(
   decomposition : Decomposition,
   wavelet : Wavelet,
@@ -230,6 +234,8 @@ pub fn dwt_coeff_len(
 }
 
 ///|
+/// Which filter produced a band: the low-pass approximation or the
+/// high-pass detail.
 #derive(Eq, Debug)
 pub(all) enum Part {
   Approx
@@ -276,6 +282,7 @@ pub fn swt(
 }
 
 ///|
+/// The inverse of `swt` (`pywt.iswt`), with the same `norm`.
 pub fn iswt(
   levels : ArrayView[SwtLevel],
   wavelet : Wavelet,
@@ -286,6 +293,8 @@ pub fn iswt(
 }
 
 ///|
+/// Which transform a multiresolution analysis rests on: the stationary
+/// one (shift-invariant) or the decimated one.
 #derive(Eq, Debug)
 pub(all) enum MraTransform {
   Swt
@@ -370,6 +379,7 @@ pub fn dwtn(
 }
 
 ///|
+/// The inverse of `dwtn` (`pywt.idwtn`).
 pub fn idwtn(
   subbands : ArrayView[Subband],
   wavelet : Wavelet,
@@ -391,6 +401,8 @@ pub(all) struct NdDecomposition {
 }
 
 ///|
+/// The multilevel N-D decomposition to `level` (`pywt.wavedecn`), the
+/// maximum useful level when omitted.
 pub fn wavedecn(
   x : Grid,
   wavelet : Wavelet,
@@ -403,6 +415,7 @@ pub fn wavedecn(
 }
 
 ///|
+/// The grid a decomposition came from (`pywt.waverecn`).
 pub fn waverecn(
   decomposition : NdDecomposition,
   wavelet : Wavelet,

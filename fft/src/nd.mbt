@@ -23,6 +23,8 @@ pub fn NdPlan::new(
 }
 
 ///|
+/// The forward DFT over the plan's axes, in place on the front of `buf`
+/// (interleaved complex values in the plan's shape).
 pub fn NdPlan::forward(
   self : NdPlan,
   buf : FixedArray[Double],
@@ -32,6 +34,7 @@ pub fn NdPlan::forward(
 }
 
 ///|
+/// The inverse DFT over the plan's axes; see `forward`.
 pub fn NdPlan::inverse(
   self : NdPlan,
   buf : FixedArray[Double],
@@ -57,6 +60,7 @@ pub fn fftn(
 }
 
 ///|
+/// The inverse of `fftn`, as NumPy's `ifftn`.
 pub fn ifftn(
   x : ArrayView[Double],
   shape : ArrayView[Int32],

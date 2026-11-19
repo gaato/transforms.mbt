@@ -59,6 +59,8 @@ struct R2rPlan {
 }
 
 ///|
+/// A plan for `transform` of n values, or for its inverse with SciPy's
+/// scaling when `inverse` is set.
 pub fn R2rPlan::new(
   transform : Transform,
   n : Int32,
@@ -147,6 +149,7 @@ pub fn R2rPlan::new(
 }
 
 ///|
+/// The number of values the plan transforms.
 pub fn R2rPlan::length(self : R2rPlan) -> Int32 {
   self.n
 }

@@ -1,0 +1,4 @@
+{
+  "modules": ["fft", "wavelet", "wavelet_cwt"],
+  "generated": []
+}

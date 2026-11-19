@@ -48,6 +48,8 @@ pub(all) enum ContinuousWavelet {
 }
 
 ///|
+/// By PyWavelets' or MATLAB's name: "morl", "mexh", "gaus4", "cmor1.5-1.0",
+/// "amor", "morse", "bump".
 pub fn ContinuousWavelet::named(
   name : String,
 ) -> ContinuousWavelet raise CwtError {
@@ -111,6 +113,8 @@ pub fn scale_to_frequency(
 }
 
 ///|
+/// Frequency f ↔ scale s = center_frequency / (f · sampling_period), the
+/// inverse of `scale_to_frequency`.
 pub fn frequency_to_scale(
   wavelet : ContinuousWavelet,
   frequency : Double,
@@ -133,6 +137,7 @@ pub fn geometric_scales(
 }
 
 ///|
+/// How the CWT is computed: by direct convolution or through the FFT.
 #non_exhaustive
 #derive(Eq, Debug)
 pub(all) enum Method {
@@ -235,6 +240,7 @@ pub fn Scalogram::set(
 }
 
 ///|
+/// The scales of the rows, in the order given to `cwt`.
 pub fn Scalogram::scales(self : Scalogram) -> ArrayView[Double] {
   self.scales[:]
 }

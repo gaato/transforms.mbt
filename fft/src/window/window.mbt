@@ -28,6 +28,8 @@ pub(all) enum Window {
 }
 
 ///|
+/// The window of `len` ≥ 1 points with the given symmetry, as SciPy's
+/// `get_window` (periodic) or the window function itself (symmetric).
 pub fn make(
   window : Window,
   len : Int32,

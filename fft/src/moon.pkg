@@ -1,3 +1,7 @@
 import {
   "gaato/fft/internal/kernel",
 }
+
+import {
+  "moonbitlang/core/cmp",
+} for "test"

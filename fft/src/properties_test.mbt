@@ -150,3 +150,59 @@ test "every backend computes the same bits" {
   }
   inspect(h, content="9806054919536362304")
 }
+
+///|
+test "rfftn is the half of fftn along its last axis, and irfftn undoes it" {
+  let cases : Array[(Array[Int32], Array[Int32]?)] = [
+    ([4, 6], None),
+    ([3, 5, 7], None),
+    ([3, 5, 7], Some([0, 1])),
+    ([3, 5, 8], Some([2, 0])),
+    ([9], None),
+  ]
+  for case in cases {
+    let (shape, axes) = case
+    let total = shape.fold(init=1, (a, b) => a * b)
+    let x = FixedArray::makei(total, i => {
+      ((i * 7919 + 13) % 1021).to_double() / 512.0 - 1.0
+    })
+    let half = @fft.rfftn(x[:], shape[:], axes?=axes.map(a => a[:]))
+    let complex = FixedArray::makei(2 * total, i => {
+      if i % 2 == 0 {
+        x[i / 2]
+      } else {
+        0.0
+      }
+    })
+    let full = @fft.fftn(complex[:], shape[:], axes?=axes.map(a => a[:]))
+    let last = match axes {
+      Some(a) => a[a.length() - 1]
+      None => shape.length() - 1
+    }
+    // Compare element by element through row-major coordinates.
+    let half_shape = shape.mapi((i, d) => if i == last { d / 2 + 1 } else { d })
+    let count = half_shape.fold(init=1, (a, b) => a * b)
+    let mut gap = 0.0
+    for i in 0..<count {
+      let mut rest = i
+      let mut target = 0
+      let mut stride = 1
+      for axis = shape.length() - 1; axis >= 0; axis = axis - 1 {
+        let coord = rest % half_shape[axis]
+        rest = rest / half_shape[axis]
+        target = target + coord * stride
+        stride = stride * shape[axis]
+      }
+      gap = @cmp.maximum(gap, (half[2 * i] - full[2 * target]).abs())
+      gap = @cmp.maximum(gap, (half[2 * i + 1] - full[2 * target + 1]).abs())
+    }
+    assert_true(gap < 1.0e-12, msg="shape \{shape}: \{gap}")
+    let back = @fft.irfftn(half[:], shape[:], axes?=axes.map(a => a[:]))
+    for i in 0..<total {
+      assert_true(
+        (back[i] - x[i]).abs() < 1.0e-14,
+        msg="shape \{shape} at \{i}",
+      )
+    }
+  }
+}

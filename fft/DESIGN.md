@@ -208,9 +208,11 @@ blocks, so every split of the input gives the same bits. `Auto`'s
 crossover (direct up to 32 values in the shorter input or 4096 products)
 is provisional until measured.
 
-Still `...`: `rfftn` and `irfftn`. Not measured yet: speed.
+`rfftn` and `irfftn` follow NumPy (a real transform along the last of
+the axes, complex along the rest); tests check them against `fftn` and as
+each other's inverse. No body in the module is a todo any more. Not measured yet: speed.
 
-Next: `rfftn`/`irfftn`, then speed: the Bluestein threshold, dedicated
+Next: speed: the Bluestein threshold, dedicated
 radix-5/7 passes and the `Auto` crossover, measured on CPUs 4–5.
 
 ## Open decisions

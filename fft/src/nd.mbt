@@ -82,16 +82,48 @@ pub fn ifftn(
 }
 
 ///|
-/// The real N-dimensional DFT of a row-major real array with `shape`; the
-/// last transformed axis is halved to n/2 + 1, as in NumPy.
+/// The real N-dimensional DFT of a row-major real array with `shape`, as
+/// NumPy's `rfftn`: a real transform along the last of `axes`, whose length
+/// becomes n/2 + 1, then complex transforms along the others. The result
+/// is row-major interleaved complex values of that halved shape.
 pub fn rfftn(
   x : ArrayView[Double],
   shape : ArrayView[Int32],
   axes? : ArrayView[Int32],
   norm~ : Norm = Backward,
 ) -> FixedArray[Double] raise FftError {
-  ignore((x, shape, axes, norm))
-  ...
+  let (axes, last) = real_axes(shape, axes)
+  let out_shape = halved(shape, last)
+  let total = product(shape)
+  guard x.length() == total else {
+    raise InvalidShape("\{x.length()} values for \{total}")
+  }
+  let out = FixedArray::make(2 * product(out_shape[:]), 0.0)
+  let n = shape[last]
+  let h = n / 2 + 1
+  let plan = RealPlan::new(n)
+  let line = FixedArray::make(n, 0.0)
+  let spectrum = FixedArray::make(2 * h, 0.0)
+  let inner = product(shape[last + 1:])
+  let outer = total / (n * inner)
+  for o in 0..<outer {
+    for q in 0..<inner {
+      for k in 0..<n {
+        line[k] = x[o * n * inner + k * inner + q]
+      }
+      plan.forward(line[:], spectrum, norm~)
+      for k in 0..<h {
+        let i = 2 * (o * h * inner + k * inner + q)
+        out[i] = spectrum[2 * k]
+        out[i + 1] = spectrum[2 * k + 1]
+      }
+    }
+  }
+  let others = axes.filter(a => a != last)
+  if others.length() > 0 {
+    NdPlan::new(out_shape[:], axes=others[:]).forward(out, norm~)
+  }
+  out
 }
 
 ///|
@@ -102,8 +134,40 @@ pub fn irfftn(
   axes? : ArrayView[Int32],
   norm~ : Norm = Backward,
 ) -> FixedArray[Double] raise FftError {
-  ignore((x, shape, axes, norm))
-  ...
+  let (axes, last) = real_axes(shape, axes)
+  let in_shape = halved(shape, last)
+  let count = product(in_shape[:])
+  guard x.length() == 2 * count else {
+    raise InvalidShape("\{x.length() / 2} complex values for \{count}")
+  }
+  let buf = FixedArray::makei(x.length(), i => x[i])
+  let others = axes.filter(a => a != last)
+  if others.length() > 0 {
+    NdPlan::new(in_shape[:], axes=others[:]).inverse(buf, norm~)
+  }
+  let n = shape[last]
+  let h = n / 2 + 1
+  let plan = RealPlan::new(n)
+  let spectrum = FixedArray::make(2 * h, 0.0)
+  let line = FixedArray::make(n, 0.0)
+  let total = product(shape)
+  let out = FixedArray::make(total, 0.0)
+  let inner = product(shape[last + 1:])
+  let outer = total / (n * inner)
+  for o in 0..<outer {
+    for q in 0..<inner {
+      for k in 0..<h {
+        let i = 2 * (o * h * inner + k * inner + q)
+        spectrum[2 * k] = buf[i]
+        spectrum[2 * k + 1] = buf[i + 1]
+      }
+      plan.inverse(spectrum[:], line, norm~)
+      for k in 0..<n {
+        out[o * n * inner + k * inner + q] = line[k]
+      }
+    }
+  }
+  out
 }
 
 ///|
@@ -139,4 +203,47 @@ fn NdPlan::run(
       }
     }
   }
+}
+
+///|
+fn product(shape : ArrayView[Int32]) -> Int32 {
+  let mut t = 1
+  for d in shape {
+    t = t * d
+  }
+  t
+}
+
+///|
+/// The axes (all when omitted), checked, and the last of them.
+fn real_axes(
+  shape : ArrayView[Int32],
+  axes : ArrayView[Int32]?,
+) -> (Array[Int32], Int32) raise FftError {
+  guard shape.length() >= 1 else { raise InvalidShape("empty shape") }
+  for d in shape {
+    guard d >= 1 else { raise InvalidShape("dimension \{d} below 1") }
+  }
+  let axes = match axes {
+    Some(a) => a.to_array()
+    None => Array::makei(shape.length(), i => i)
+  }
+  guard axes.length() >= 1 else { raise InvalidShape("no axes") }
+  for a in axes {
+    guard a >= 0 && a < shape.length() else {
+      raise InvalidShape("axis \{a} outside \{shape.length()} dimensions")
+    }
+  }
+  (axes, axes[axes.length() - 1])
+}
+
+///|
+fn halved(shape : ArrayView[Int32], axis : Int32) -> FixedArray[Int32] {
+  FixedArray::makei(shape.length(), i => {
+    if i == axis {
+      shape[i] / 2 + 1
+    } else {
+      shape[i]
+    }
+  })
 }

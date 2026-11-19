@@ -1,4 +1,4 @@
-# transforms
+# transforms.mbt
 
 Transforms on uniform grids for MoonBit, one module per family.
 

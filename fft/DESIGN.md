@@ -187,9 +187,16 @@ generation also checks SciPy) the worst error is 1.27 ε·log₂ n, at n = 2
 with the √2 rescaling; the tests allow 2.5. `transform_n` gained `inverse`,
 since an inverse is not `transform.inverse()` under SciPy's scaling.
 
-Still `...`: `rfftn`, `irfftn` and the packages `mdct` and `conv`. Not measured yet: speed.
+`mdct` is implemented: the block folded to a DCT-IV of n and unfolded
+back (n even), sine and Kaiser–Bessel-derived windows (β as in SciPy's
+`kaiser_bessel_derived`, which generation checks), and the Princen–Bradley
+check. Against mpmath's direct sums the worst error is 0.47 ε·log₂ n (the
+tests allow 1.0), windows 2 ulp (allow 4); windowed overlap-add with either
+window returns the signal to 1e-14.
 
-Next: `mdct` and `conv` the same way, before their types are taken
+Still `...`: `rfftn`, `irfftn` and the package `conv`. Not measured yet: speed.
+
+Next: `conv` the same way, before their types are taken
 as settled; only compilation has checked them so far.
 
 ## Open decisions

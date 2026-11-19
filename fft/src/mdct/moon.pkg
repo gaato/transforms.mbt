@@ -1,4 +1,11 @@
 import {
   "gaato/fft",
   "gaato/fft/r2r",
+  "gaato/fft/window",
+  "gaato/fft/internal/kernel",
 }
+
+import {
+  "gaato/fft/window",
+  "moonbitlang/core/cmp",
+} for "test"

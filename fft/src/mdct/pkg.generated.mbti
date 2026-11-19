@@ -7,7 +7,7 @@ import {
 }
 
 // Values
-pub fn kbd_window(Int32, alpha~ : Double) -> FixedArray[Double] raise @fft.FftError
+pub fn kbd_window(Int32, beta~ : Double) -> FixedArray[Double] raise @fft.FftError
 
 pub fn princen_bradley_error(ArrayView[Double]) -> Double
 
@@ -19,6 +19,7 @@ pub fn sine_window(Int32) -> FixedArray[Double] raise @fft.FftError
 type MdctPlan
 pub fn MdctPlan::forward(Self, ArrayView[Double], FixedArray[Double]) -> Unit raise @fft.FftError
 pub fn MdctPlan::inverse(Self, ArrayView[Double], FixedArray[Double]) -> Unit raise @fft.FftError
+pub fn MdctPlan::length(Self) -> Int32
 pub fn MdctPlan::new(Int32, scale? : Scale) -> Self raise @fft.FftError
 
 #derive(Eq, @debug.Debug)

@@ -90,7 +90,7 @@ the NTT, file I/O. Each module's `DESIGN.md` says where they belong.
 
 ## Development
 
-The toolchain is MoonBit 0.10.21, pinned in `moonbit-version`. The
+The toolchain is MoonBit 0.10.22, pinned in `moonbit-version`. The
 repository is a workspace; run these from its root.
 
 ```sh

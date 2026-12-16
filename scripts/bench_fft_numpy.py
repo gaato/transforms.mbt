@@ -9,7 +9,10 @@ import timeit
 import numpy as np
 
 COMPLEX = [1024, 65536, 1048576, 6561, 15625, 16807, 15015, 97, 101, 1009, 10007]
-REAL = [1024, 65536, 1048576, 6561, 1009]
+REAL = [
+    1024, 2048, 4096, 8192, 16384, 32768, 65536, 1000, 3840, 48000,
+    1048576, 6561, 1009,
+]
 
 
 def measure(f):
@@ -26,10 +29,18 @@ def show(name, m, s):
     print(f"{name:<22} {m * k:9.2f} {unit} ± {s * k:7.2f} {unit}")
 
 
+def samples(n):
+    # Match MoonBit's Int32 wrap and signed remainder even at 2**20.
+    i = np.arange(n, dtype=np.int32)
+    return np.fmod(i * 7919 + 13, 1021) / 512.0 - 1.0
+
+
 for n in COMPLEX:
-    x = (np.arange(2 * n) * 7919 + 13) % 1021 / 512.0 - 1.0
+    x = samples(2 * n)
     z = x[0::2] + 1j * x[1::2]
     show(f"complex n={n}", *measure(lambda: np.fft.fft(z, norm="ortho")))
 for n in REAL:
-    x = (np.arange(n) * 7919 + 13) % 1021 / 512.0 - 1.0
+    x = samples(n)
     show(f"real n={n}", *measure(lambda: np.fft.rfft(x)))
+    y = np.fft.rfft(x)
+    show(f"inverse n={n}", *measure(lambda: np.fft.irfft(y, n=n)))

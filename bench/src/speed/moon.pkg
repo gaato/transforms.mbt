@@ -3,5 +3,7 @@
 
 import {
   "gaato/fft",
+  "gaato/fft/conv",
+  "gaato/fft/stft",
   "moonbitlang/core/bench",
 } for "test"

@@ -9,6 +9,35 @@ fn raised(f : () -> Unit raise @fft.FftError) -> @fft.FftError? {
 }
 
 ///|
+test "real plans check both buffer sizes before writing" {
+  let plan = @fft.RealPlan::new(8)
+  let short = FixedArray::make(7, 1.0)
+  let half = FixedArray::make(9, 1.0)
+  let valid = FixedArray::make(10, 1.0)
+  debug_inspect(
+    raised(() => plan.forward(short[:], valid)),
+    content="Some(BufferTooShort(needed=8, got=7))",
+  )
+  debug_inspect(
+    raised(() => plan.forward(valid[:], half)),
+    content="Some(BufferTooShort(needed=10, got=9))",
+  )
+  debug_inspect(
+    raised(() => plan.inverse(half[:], valid)),
+    content="Some(BufferTooShort(needed=10, got=9))",
+  )
+  debug_inspect(
+    raised(() => plan.inverse(valid[:], short)),
+    content="Some(BufferTooShort(needed=8, got=7))",
+  )
+  for buf in [short, half, valid] {
+    for x in buf {
+      assert_eq(x, 1.0)
+    }
+  }
+}
+
+///|
 test "shape errors say which axis and which size" {
   let x = FixedArray::make(8, 0.0)
   debug_inspect(

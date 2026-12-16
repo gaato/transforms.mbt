@@ -7,6 +7,7 @@ pub(all) enum Pass {
   Radix4
   Radix5
   Radix7
+  Radix8
   /// A generic odd radix, O(r²) per butterfly; used up to the Bluestein
   /// threshold.
   Odd(Int32)
@@ -20,6 +21,7 @@ pub fn Pass::radix(self : Pass) -> Int32 {
     Radix4 => 4
     Radix5 => 5
     Radix7 => 7
+    Radix8 => 8
     Odd(r) => r
   }
 }
@@ -30,11 +32,17 @@ pub fn Pass::radix(self : Pass) -> Int32 {
 pub let bluestein_threshold : Int32 = 100
 
 ///|
-/// The passes for n, radix 4 first, or `None` when its largest prime factor
-/// is above `bluestein_threshold`.
+/// The passes for n, powers of two first, or `None` when its largest prime
+/// factor is above `bluestein_threshold`.
 pub fn factorize(n : Int32) -> Array[Pass]? {
   let passes = []
   let mut m = n
+  // Take three factors of two per pass. With exactly four left (16 times
+  // an odd number), use 4 × 4 so that no radix-2 tail is needed.
+  while m % 8 == 0 && m % 32 != 16 {
+    passes.push(Radix8)
+    m = m / 8
+  }
   while m % 4 == 0 {
     passes.push(Radix4)
     m = m / 4
@@ -90,19 +98,20 @@ pub fn next_smooth(n : Int32) -> Int32 {
 }
 
 ///|
-/// The twiddle W^e = exp(sign·2πie/N) from the forward root table.
+/// Read the imaginary component of a twiddle at its interleaved offset.
+/// Keeping it separate from the real part avoids allocating a pair for
+/// every root read on native and Wasm.
 ///
 /// The passes below read and write without bounds checks: a plan fixes
 /// every index from n and its factors, the oracle tests cover every pass,
 /// and checked access costs a call per element on Wasm.
 #inline
-fn[T : Real] twiddle(roots : FixedArray[T], e : Int32, sign : Int32) -> (T, T) {
-  let wr = roots.unsafe_get(2 * e)
-  let wi = roots.unsafe_get(2 * e + 1)
+fn[T : Real] twiddle_im(roots : FixedArray[T], i : Int32, sign : Int32) -> T {
+  let wi = roots.unsafe_get(i + 1)
   if sign < 0 {
-    (wr, wi)
+    wi
   } else {
-    (wr, -wi)
+    -wi
   }
 }
 
@@ -137,6 +146,7 @@ pub fn[T : Real] stockham(
       Radix4 => pass4(x, y, m, s, roots, sign)
       Radix5 => pass5(x, y, m, s, roots, sign)
       Radix7 => pass7(x, y, m, s, roots, sign)
+      Radix8 => pass8(x, y, m, s, roots, sign)
       Odd(_) => pass_odd(x, y, r, m, s, n, roots, sign)
     }
     len = m
@@ -157,12 +167,15 @@ fn[T : Real] pass2(
   roots : FixedArray[T],
   sign : Int32,
 ) -> Unit {
+  let step = 2 * s * m
   for p in 0..<m {
-    let (wr, wi) = twiddle(roots, p * s, sign)
+    let j = 2 * p * s
+    let wr = roots.unsafe_get(j)
+    let wi = twiddle_im(roots, j, sign)
     for q in 0..<s {
-      let i0 = 2 * (q + s * p)
-      let i1 = 2 * (q + s * (p + m))
-      let o0 = 2 * (q + s * 2 * p)
+      let i0 = j + 2 * q
+      let i1 = i0 + step
+      let o0 = 2 * j + 2 * q
       let o1 = o0 + 2 * s
       let ar = x.unsafe_get(i0)
       let ai = x.unsafe_get(i0 + 1)
@@ -172,8 +185,12 @@ fn[T : Real] pass2(
       y.unsafe_set(o0 + 1, ai + bi)
       let tr = ar - br
       let ti = ai - bi
-      y.unsafe_set(o1, tr * wr - ti * wi)
-      y.unsafe_set(o1 + 1, tr * wi + ti * wr)
+      if p == 0 {
+        y.unsafe_set(o1, tr)
+        y.unsafe_set(o1 + 1, ti)
+      } else {
+        put(y, o1, tr, ti, wr, wi)
+      }
     }
   }
 }
@@ -189,14 +206,18 @@ fn[T : Real] pass3(
 ) -> Unit {
   let half = T::from_double(0.5)
   let h = T::from_double(s3_1)
+  let step = 2 * s * m
   for p in 0..<m {
-    let (w1r, w1i) = twiddle(roots, p * s, sign)
-    let (w2r, w2i) = twiddle(roots, 2 * p * s, sign)
+    let j = 2 * p * s
+    let w1r = roots.unsafe_get(j)
+    let w1i = twiddle_im(roots, j, sign)
+    let w2r = roots.unsafe_get(2 * j)
+    let w2i = twiddle_im(roots, 2 * j, sign)
     for q in 0..<s {
-      let i0 = 2 * (q + s * p)
-      let i1 = 2 * (q + s * (p + m))
-      let i2 = 2 * (q + s * (p + 2 * m))
-      let o0 = 2 * (q + s * 3 * p)
+      let i0 = j + 2 * q
+      let i1 = i0 + step
+      let i2 = i1 + step
+      let o0 = 3 * j + 2 * q
       let o1 = o0 + 2 * s
       let o2 = o1 + 2 * s
       let tr = x.unsafe_get(i1) + x.unsafe_get(i2)
@@ -234,16 +255,21 @@ fn[T : Real] pass4(
   roots : FixedArray[T],
   sign : Int32,
 ) -> Unit {
+  let step = 2 * s * m
   for p in 0..<m {
-    let (w1r, w1i) = twiddle(roots, p * s, sign)
-    let (w2r, w2i) = twiddle(roots, 2 * p * s, sign)
-    let (w3r, w3i) = twiddle(roots, 3 * p * s, sign)
+    let j = 2 * p * s
+    let w1r = roots.unsafe_get(j)
+    let w1i = twiddle_im(roots, j, sign)
+    let w2r = roots.unsafe_get(2 * j)
+    let w2i = twiddle_im(roots, 2 * j, sign)
+    let w3r = roots.unsafe_get(3 * j)
+    let w3i = twiddle_im(roots, 3 * j, sign)
     for q in 0..<s {
-      let i0 = 2 * (q + s * p)
-      let i1 = 2 * (q + s * (p + m))
-      let i2 = 2 * (q + s * (p + 2 * m))
-      let i3 = 2 * (q + s * (p + 3 * m))
-      let o0 = 2 * (q + s * 4 * p)
+      let i0 = j + 2 * q
+      let i1 = i0 + step
+      let i2 = i1 + step
+      let i3 = i2 + step
+      let o0 = 4 * j + 2 * q
       let o1 = o0 + 2 * s
       let o2 = o1 + 2 * s
       let o3 = o2 + 2 * s
@@ -265,12 +291,142 @@ fn[T : Real] pass4(
       let bi = t0i - t2i
       let cr = t1r - ur
       let ci = t1i - ui
-      y.unsafe_set(o1, ar * w1r - ai * w1i)
-      y.unsafe_set(o1 + 1, ar * w1i + ai * w1r)
-      y.unsafe_set(o2, br * w2r - bi * w2i)
-      y.unsafe_set(o2 + 1, br * w2i + bi * w2r)
-      y.unsafe_set(o3, cr * w3r - ci * w3i)
-      y.unsafe_set(o3 + 1, cr * w3i + ci * w3r)
+      // At p = 0 all roots are one. This covers the whole last pass.
+      if p == 0 {
+        y.unsafe_set(o1, ar)
+        y.unsafe_set(o1 + 1, ai)
+        y.unsafe_set(o2, br)
+        y.unsafe_set(o2 + 1, bi)
+        y.unsafe_set(o3, cr)
+        y.unsafe_set(o3 + 1, ci)
+      } else {
+        put(y, o1, ar, ai, w1r, w1i)
+        put(y, o2, br, bi, w2r, w2i)
+        put(y, o3, cr, ci, w3r, w3i)
+      }
+    }
+  }
+}
+
+///|
+/// Combine the radix-4 transforms of even and odd inputs. The nontrivial
+/// eighth roots are (±1 ± i)/√2, so each needs only two real multiplies.
+fn[T : Real] pass8(
+  x : FixedArray[T],
+  y : FixedArray[T],
+  m : Int32,
+  s : Int32,
+  roots : FixedArray[T],
+  sign : Int32,
+) -> Unit {
+  let h = T::from_double(inv_sqrt2)
+  let step = 2 * s * m
+  for p in 0..<m {
+    let j = 2 * p * s
+    let w1r = roots.unsafe_get(j)
+    let w1i = twiddle_im(roots, j, sign)
+    let w2r = roots.unsafe_get(2 * j)
+    let w2i = twiddle_im(roots, 2 * j, sign)
+    let w3r = roots.unsafe_get(3 * j)
+    let w3i = twiddle_im(roots, 3 * j, sign)
+    let w4r = roots.unsafe_get(4 * j)
+    let w4i = twiddle_im(roots, 4 * j, sign)
+    let w5r = roots.unsafe_get(5 * j)
+    let w5i = twiddle_im(roots, 5 * j, sign)
+    let w6r = roots.unsafe_get(6 * j)
+    let w6i = twiddle_im(roots, 6 * j, sign)
+    let w7r = roots.unsafe_get(7 * j)
+    let w7i = twiddle_im(roots, 7 * j, sign)
+    for q in 0..<s {
+      let i0 = j + 2 * q
+      let i1 = i0 + step
+      let i2 = i1 + step
+      let i3 = i2 + step
+      let i4 = i3 + step
+      let i5 = i4 + step
+      let i6 = i5 + step
+      let i7 = i6 + step
+      let o0 = 8 * j + 2 * q
+      let o1 = o0 + 2 * s
+      let o2 = o1 + 2 * s
+      let o3 = o2 + 2 * s
+      let o4 = o3 + 2 * s
+      let o5 = o4 + 2 * s
+      let o6 = o5 + 2 * s
+      let o7 = o6 + 2 * s
+      // Even indices.
+      let a0r = x.unsafe_get(i0) + x.unsafe_get(i4)
+      let a0i = x.unsafe_get(i0 + 1) + x.unsafe_get(i4 + 1)
+      let a1r = x.unsafe_get(i0) - x.unsafe_get(i4)
+      let a1i = x.unsafe_get(i0 + 1) - x.unsafe_get(i4 + 1)
+      let a2r = x.unsafe_get(i2) + x.unsafe_get(i6)
+      let a2i = x.unsafe_get(i2 + 1) + x.unsafe_get(i6 + 1)
+      let a3r = x.unsafe_get(i2) - x.unsafe_get(i6)
+      let a3i = x.unsafe_get(i2 + 1) - x.unsafe_get(i6 + 1)
+      let ar = if sign < 0 { a3i } else { -a3i }
+      let ai = if sign < 0 { -a3r } else { a3r }
+      let e0r = a0r + a2r
+      let e0i = a0i + a2i
+      let e1r = a1r + ar
+      let e1i = a1i + ai
+      let e2r = a0r - a2r
+      let e2i = a0i - a2i
+      let e3r = a1r - ar
+      let e3i = a1i - ai
+      // Odd indices.
+      let b0r = x.unsafe_get(i1) + x.unsafe_get(i5)
+      let b0i = x.unsafe_get(i1 + 1) + x.unsafe_get(i5 + 1)
+      let b1r = x.unsafe_get(i1) - x.unsafe_get(i5)
+      let b1i = x.unsafe_get(i1 + 1) - x.unsafe_get(i5 + 1)
+      let b2r = x.unsafe_get(i3) + x.unsafe_get(i7)
+      let b2i = x.unsafe_get(i3 + 1) + x.unsafe_get(i7 + 1)
+      let b3r = x.unsafe_get(i3) - x.unsafe_get(i7)
+      let b3i = x.unsafe_get(i3 + 1) - x.unsafe_get(i7 + 1)
+      let br = if sign < 0 { b3i } else { -b3i }
+      let bi = if sign < 0 { -b3r } else { b3r }
+      let t0r = b0r + b2r
+      let t0i = b0i + b2i
+      // Scale before combining real and imaginary parts: their sum can
+      // overflow even when both components of the rotated value fit.
+      let c1r = h * (b1r + br)
+      let c1i = h * (b1i + bi)
+      let c2r = b0r - b2r
+      let c2i = b0i - b2i
+      let c3r = h * (b1r - br)
+      let c3i = h * (b1i - bi)
+      // Finish the rotations by W8, W8² and W8³, respectively.
+      let t1r = if sign < 0 { c1r + c1i } else { c1r - c1i }
+      let t1i = if sign < 0 { c1i - c1r } else { c1i + c1r }
+      let t2r = if sign < 0 { c2i } else { -c2i }
+      let t2i = if sign < 0 { -c2r } else { c2r }
+      let t3r = if sign < 0 { c3i - c3r } else { -c3r - c3i }
+      let t3i = if sign < 0 { -c3r - c3i } else { c3r - c3i }
+      y.unsafe_set(o0, e0r + t0r)
+      y.unsafe_set(o0 + 1, e0i + t0i)
+      if p == 0 {
+        y.unsafe_set(o1, e1r + t1r)
+        y.unsafe_set(o1 + 1, e1i + t1i)
+        y.unsafe_set(o2, e2r + t2r)
+        y.unsafe_set(o2 + 1, e2i + t2i)
+        y.unsafe_set(o3, e3r + t3r)
+        y.unsafe_set(o3 + 1, e3i + t3i)
+        y.unsafe_set(o4, e0r - t0r)
+        y.unsafe_set(o4 + 1, e0i - t0i)
+        y.unsafe_set(o5, e1r - t1r)
+        y.unsafe_set(o5 + 1, e1i - t1i)
+        y.unsafe_set(o6, e2r - t2r)
+        y.unsafe_set(o6 + 1, e2i - t2i)
+        y.unsafe_set(o7, e3r - t3r)
+        y.unsafe_set(o7 + 1, e3i - t3i)
+      } else {
+        put(y, o1, e1r + t1r, e1i + t1i, w1r, w1i)
+        put(y, o2, e2r + t2r, e2i + t2i, w2r, w2i)
+        put(y, o3, e3r + t3r, e3i + t3i, w3r, w3i)
+        put(y, o4, e0r - t0r, e0i - t0i, w4r, w4i)
+        put(y, o5, e1r - t1r, e1i - t1i, w5r, w5i)
+        put(y, o6, e2r - t2r, e2i - t2i, w6r, w6i)
+        put(y, o7, e3r - t3r, e3i - t3i, w7r, w7i)
+      }
     }
   }
 }
@@ -305,17 +461,23 @@ fn[T : Real] pass5(
   let c2 = T::from_double(c5_2)
   let s1 = T::from_double(if sign < 0 { -s5_1 } else { s5_1 })
   let s2 = T::from_double(if sign < 0 { -s5_2 } else { s5_2 })
+  let step = 2 * s * m
   for p in 0..<m {
-    let (w1r, w1i) = twiddle(roots, p * s, sign)
-    let (w2r, w2i) = twiddle(roots, 2 * p * s, sign)
-    let (w3r, w3i) = twiddle(roots, 3 * p * s, sign)
-    let (w4r, w4i) = twiddle(roots, 4 * p * s, sign)
+    let j = 2 * p * s
+    let w1r = roots.unsafe_get(j)
+    let w1i = twiddle_im(roots, j, sign)
+    let w2r = roots.unsafe_get(2 * j)
+    let w2i = twiddle_im(roots, 2 * j, sign)
+    let w3r = roots.unsafe_get(3 * j)
+    let w3i = twiddle_im(roots, 3 * j, sign)
+    let w4r = roots.unsafe_get(4 * j)
+    let w4i = twiddle_im(roots, 4 * j, sign)
     for q in 0..<s {
-      let i0 = 2 * (q + s * p)
-      let i1 = i0 + 2 * s * m
-      let i2 = i1 + 2 * s * m
-      let i3 = i2 + 2 * s * m
-      let i4 = i3 + 2 * s * m
+      let i0 = j + 2 * q
+      let i1 = i0 + step
+      let i2 = i1 + step
+      let i3 = i2 + step
+      let i4 = i3 + step
       let a0r = x.unsafe_get(i0)
       let a0i = x.unsafe_get(i0 + 1)
       let t1r = x.unsafe_get(i1) + x.unsafe_get(i4)
@@ -326,7 +488,7 @@ fn[T : Real] pass5(
       let d1i = x.unsafe_get(i1 + 1) - x.unsafe_get(i4 + 1)
       let d2r = x.unsafe_get(i2) - x.unsafe_get(i3)
       let d2i = x.unsafe_get(i2 + 1) - x.unsafe_get(i3 + 1)
-      let o0 = 2 * (q + s * 5 * p)
+      let o0 = 5 * j + 2 * q
       let o1 = o0 + 2 * s
       let o2 = o1 + 2 * s
       let o3 = o2 + 2 * s
@@ -367,28 +529,42 @@ fn[T : Real] pass7(
   let s1 = T::from_double(g * s7_1)
   let s2 = T::from_double(g * s7_2)
   let s3 = T::from_double(g * s7_3)
+  let step = 2 * s * m
   for p in 0..<m {
-    let ws : FixedArray[(T, T)] = FixedArray::makei(7, k => {
-      twiddle(roots, k * p * s, sign)
-    })
+    let j = 2 * p * s
+    let w1r = roots.unsafe_get(j)
+    let w1i = twiddle_im(roots, j, sign)
+    let w2r = roots.unsafe_get(2 * j)
+    let w2i = twiddle_im(roots, 2 * j, sign)
+    let w3r = roots.unsafe_get(3 * j)
+    let w3i = twiddle_im(roots, 3 * j, sign)
+    let w4r = roots.unsafe_get(4 * j)
+    let w4i = twiddle_im(roots, 4 * j, sign)
+    let w5r = roots.unsafe_get(5 * j)
+    let w5i = twiddle_im(roots, 5 * j, sign)
+    let w6r = roots.unsafe_get(6 * j)
+    let w6i = twiddle_im(roots, 6 * j, sign)
     for q in 0..<s {
-      let i0 = 2 * (q + s * p)
-      let st = 2 * s * m
+      let i0 = j + 2 * q
       let a0r = x.unsafe_get(i0)
       let a0i = x.unsafe_get(i0 + 1)
-      let t1r = x.unsafe_get(i0 + st) + x.unsafe_get(i0 + 6 * st)
-      let t1i = x.unsafe_get(i0 + st + 1) + x.unsafe_get(i0 + 6 * st + 1)
-      let t2r = x.unsafe_get(i0 + 2 * st) + x.unsafe_get(i0 + 5 * st)
-      let t2i = x.unsafe_get(i0 + 2 * st + 1) + x.unsafe_get(i0 + 5 * st + 1)
-      let t3r = x.unsafe_get(i0 + 3 * st) + x.unsafe_get(i0 + 4 * st)
-      let t3i = x.unsafe_get(i0 + 3 * st + 1) + x.unsafe_get(i0 + 4 * st + 1)
-      let d1r = x.unsafe_get(i0 + st) - x.unsafe_get(i0 + 6 * st)
-      let d1i = x.unsafe_get(i0 + st + 1) - x.unsafe_get(i0 + 6 * st + 1)
-      let d2r = x.unsafe_get(i0 + 2 * st) - x.unsafe_get(i0 + 5 * st)
-      let d2i = x.unsafe_get(i0 + 2 * st + 1) - x.unsafe_get(i0 + 5 * st + 1)
-      let d3r = x.unsafe_get(i0 + 3 * st) - x.unsafe_get(i0 + 4 * st)
-      let d3i = x.unsafe_get(i0 + 3 * st + 1) - x.unsafe_get(i0 + 4 * st + 1)
-      let o0 = 2 * (q + s * 7 * p)
+      let t1r = x.unsafe_get(i0 + step) + x.unsafe_get(i0 + 6 * step)
+      let t1i = x.unsafe_get(i0 + step + 1) + x.unsafe_get(i0 + 6 * step + 1)
+      let t2r = x.unsafe_get(i0 + 2 * step) + x.unsafe_get(i0 + 5 * step)
+      let t2i = x.unsafe_get(i0 + 2 * step + 1) +
+        x.unsafe_get(i0 + 5 * step + 1)
+      let t3r = x.unsafe_get(i0 + 3 * step) + x.unsafe_get(i0 + 4 * step)
+      let t3i = x.unsafe_get(i0 + 3 * step + 1) +
+        x.unsafe_get(i0 + 4 * step + 1)
+      let d1r = x.unsafe_get(i0 + step) - x.unsafe_get(i0 + 6 * step)
+      let d1i = x.unsafe_get(i0 + step + 1) - x.unsafe_get(i0 + 6 * step + 1)
+      let d2r = x.unsafe_get(i0 + 2 * step) - x.unsafe_get(i0 + 5 * step)
+      let d2i = x.unsafe_get(i0 + 2 * step + 1) -
+        x.unsafe_get(i0 + 5 * step + 1)
+      let d3r = x.unsafe_get(i0 + 3 * step) - x.unsafe_get(i0 + 4 * step)
+      let d3i = x.unsafe_get(i0 + 3 * step + 1) -
+        x.unsafe_get(i0 + 4 * step + 1)
+      let o0 = 7 * j + 2 * q
       let os = 2 * s
       y.unsafe_set(o0, a0r + t1r + t2r + t3r)
       y.unsafe_set(o0 + 1, a0i + t1i + t2i + t3i)
@@ -408,12 +584,6 @@ fn[T : Real] pass7(
       let e3r = s3 * d1r - s1 * d2r + s2 * d3r
       let e3i = s3 * d1i - s1 * d2i + s2 * d3i
       // i·e = (-e_im, e_re)
-      let (w1r, w1i) = ws.unsafe_get(1)
-      let (w2r, w2i) = ws.unsafe_get(2)
-      let (w3r, w3i) = ws.unsafe_get(3)
-      let (w4r, w4i) = ws.unsafe_get(4)
-      let (w5r, w5i) = ws.unsafe_get(5)
-      let (w6r, w6i) = ws.unsafe_get(6)
       put(y, o0 + os, m1r - e1i, m1i + e1r, w1r, w1i)
       put(y, o0 + 6 * os, m1r + e1i, m1i - e1r, w6r, w6i)
       put(y, o0 + 2 * os, m2r - e2i, m2i + e2r, w2r, w2i)
@@ -439,32 +609,30 @@ fn[T : Real] pass_odd(
   sign : Int32,
 ) -> Unit {
   let zero = T::from_double(0.0)
-  let h = (r - 1) / 2
+  let stop = (r + 1) / 2
+  // Gather the r roots once so the inner products read a small table
+  // even when n / r is large.
   let step = n / r
   let cs : FixedArray[T] = FixedArray::make(r, zero)
   let sn : FixedArray[T] = FixedArray::make(r, zero)
   for q in 0..<r {
-    let (c, si) = twiddle(roots, q * step, sign)
-    cs.unsafe_set(q, c)
-    sn.unsafe_set(q, si)
+    let j = 2 * q * step
+    cs.unsafe_set(q, roots.unsafe_get(j))
+    sn.unsafe_set(q, twiddle_im(roots, j, sign))
   }
-  let t : FixedArray[T] = FixedArray::make(2 * (h + 1), zero)
-  let d : FixedArray[T] = FixedArray::make(2 * (h + 1), zero)
-  let ws : FixedArray[T] = FixedArray::make(2 * r, zero)
+  let t : FixedArray[T] = FixedArray::make(2 * stop, zero)
+  let d : FixedArray[T] = FixedArray::make(2 * stop, zero)
+  let st = 2 * s * m
+  let os = 2 * s
   for p in 0..<m {
-    for k in 0..<r {
-      let (wr, wi) = twiddle(roots, p * k * s, sign)
-      ws.unsafe_set(2 * k, wr)
-      ws.unsafe_set(2 * k + 1, wi)
-    }
+    let stride = 2 * p * s
     for q in 0..<s {
-      let i0 = 2 * (q + s * p)
-      let st = 2 * s * m
+      let i0 = stride + 2 * q
       let a0r = x.unsafe_get(i0)
       let a0i = x.unsafe_get(i0 + 1)
       let mut sumr = a0r
       let mut sumi = a0i
-      for j in 1..<=h {
+      for j in 1..<stop {
         let ij = i0 + j * st
         let ik = i0 + (r - j) * st
         t.unsafe_set(2 * j, x.unsafe_get(ij) + x.unsafe_get(ik))
@@ -474,17 +642,16 @@ fn[T : Real] pass_odd(
         sumr = sumr + t.unsafe_get(2 * j)
         sumi = sumi + t.unsafe_get(2 * j + 1)
       }
-      let o0 = 2 * (q + s * r * p)
-      let os = 2 * s
+      let o0 = r * stride + 2 * q
       y.unsafe_set(o0, sumr)
       y.unsafe_set(o0 + 1, sumi)
-      for k in 1..<=h {
+      for k in 1..<stop {
         let mut mr = a0r
         let mut mi = a0i
         let mut er = zero
         let mut ei = zero
         let mut idx = 0
-        for j in 1..<=h {
+        for j in 1..<stop {
           idx = idx + k
           if idx >= r {
             idx = idx - r
@@ -496,21 +663,25 @@ fn[T : Real] pass_odd(
           er = er + si * d.unsafe_get(2 * j)
           ei = ei + si * d.unsafe_get(2 * j + 1)
         }
+        // Read the two final rotations directly. Both offsets are even
+        // and below 2*n since k and r-k are below r and p < m.
+        let a = k * stride
+        let b = (r - k) * stride
         put(
           y,
           o0 + k * os,
           mr - ei,
           mi + er,
-          ws.unsafe_get(2 * k),
-          ws.unsafe_get(2 * k + 1),
+          roots.unsafe_get(a),
+          twiddle_im(roots, a, sign),
         )
         put(
           y,
           o0 + (r - k) * os,
           mr + ei,
           mi - er,
-          ws.unsafe_get(2 * (r - k)),
-          ws.unsafe_get(2 * (r - k) + 1),
+          roots.unsafe_get(b),
+          twiddle_im(roots, b, sign),
         )
       }
     }

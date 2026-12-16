@@ -53,3 +53,7 @@ pub let c7_3 : Double = -0.9009688679024191
 
 ///|
 pub let s7_3 : Double = 0.4338837391175581
+
+///|
+/// cos(π/4) = sin(π/4) for the radix-8 butterfly.
+let inv_sqrt2 : Double = 0.7071067811865476

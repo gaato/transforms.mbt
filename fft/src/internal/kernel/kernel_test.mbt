@@ -17,6 +17,13 @@ test "twiddles are exact on the axes and symmetric" {
 
 ///|
 test "factorization picks fast radices and defers large primes" {
+  debug_inspect(@kernel.factorize(8), content="Some([Radix8])")
+  debug_inspect(@kernel.factorize(32), content="Some([Radix8, Radix4])")
+  debug_inspect(@kernel.factorize(64), content="Some([Radix8, Radix8])")
+  debug_inspect(
+    @kernel.factorize(128),
+    content="Some([Radix8, Radix4, Radix4])",
+  )
   debug_inspect(@kernel.factorize(48), content="Some([Radix4, Radix4, Radix3])")
   debug_inspect(@kernel.factorize(2 * 97), content="Some([Radix2, Odd(97)])")
   debug_inspect(@kernel.factorize(101), content="None")

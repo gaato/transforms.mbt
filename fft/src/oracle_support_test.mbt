@@ -18,19 +18,21 @@ fn log2_ceil(n : Int32) -> Double {
 }
 
 ///|
-/// RMS error over `ks`, relative to ‖x‖, in units of ε·log2 n.
+/// RMS error over `ks`, relative to ‖x‖, in units of ε·max(1, ⌈log₂ n⌉).
 fn error_ratio(
   got : FixedArray[Double],
   ks : Array[Int32],
   expected : Array[Double],
   norm2 : Double,
   n : Int32,
+  width : Int32,
 ) -> Double {
   let mut err2 = 0.0
   for i, k in ks {
-    let dr = got[2 * k] - expected[2 * i]
-    let di = got[2 * k + 1] - expected[2 * i + 1]
-    err2 = err2 + dr * dr + di * di
+    for j in 0..<width {
+      let d = got[width * k + j] - expected[width * i + j]
+      err2 = err2 + d * d
+    }
   }
   (err2 / ks.length().to_double()).sqrt() /
   norm2.sqrt() /
@@ -47,9 +49,12 @@ fn check(
   expected : Array[Double],
   norm2 : Double,
 ) -> Unit raise {
-  let r = error_ratio(got, ks, expected, norm2, n)
+  let width = if kind == "irfft" { 1 } else { 2 }
+  let r = error_ratio(got, ks, expected, norm2, n, width)
   if !(r <= tolerance) {
-    fail("\{kind} n=\{n}: error \{r} ε·log2 n above \{tolerance}")
+    fail(
+      "\{kind} n=\{n}: error \{r} ε·max(1, ⌈log₂ n⌉) above \{tolerance}",
+    )
   }
 }
 
@@ -95,4 +100,22 @@ fn check_rfft(
 ) -> Unit raise {
   let x = FixedArray::makei(n, value)
   check("rfft", n, @fft.rfft(x[:]), ks, expected, norm2(x))
+}
+
+///|
+/// Use an independent half spectrum. DC and an even length's Nyquist bin
+/// contribute only their real parts; the other bins have conjugate partners.
+fn check_irfft(
+  n : Int32,
+  ks : Array[Int32],
+  expected : Array[Double],
+) -> Unit raise {
+  let x = complex_input(n / 2 + 1)
+  let mut energy = x[0] * x[0]
+  for k in 1..<(n / 2 + 1) {
+    let re = x[2 * k]
+    let im = x[2 * k + 1]
+    energy += if 2 * k == n { re * re } else { 2.0 * (re * re + im * im) }
+  }
+  check("irfft", n, @fft.irfft(x[:], n~, norm=Forward), ks, expected, energy)
 }

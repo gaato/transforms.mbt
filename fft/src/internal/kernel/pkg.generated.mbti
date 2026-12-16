@@ -73,6 +73,7 @@ pub(all) enum Pass {
   Radix4
   Radix5
   Radix7
+  Radix8
   Odd(Int32)
 }
 pub fn Pass::radix(Self) -> Int32

@@ -8,6 +8,7 @@ the printed bound is a measurement. Horner in doubles bottoms out near
 1.2-1.5 ulp at any degree, so 1.5 ulp is the bar.
 
 Run: uv run --no-project --with mpmath python -I scripts/gen_fft_twiddle.py
+Then run moon fmt fft/src/internal/kernel/twiddle_coefficients.mbt to wrap the coefficient arrays.
 """
 
 import pathlib
@@ -119,7 +120,8 @@ def main():
             lines.append(f"pub let s{r}_{k} : Double = {float(si)!r}")
             lines.append("")
             lines.append("///|")
-    lines.pop()
+    lines.append("/// cos(π/4) = sin(π/4) for the radix-8 butterfly.")
+    lines.append(f"let inv_sqrt2 : Double = {float(1 / mp.sqrt(2))!r}")
     OUT.write_text("\n".join(lines))
     print("wrote", OUT.relative_to(ROOT))
 

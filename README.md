@@ -67,8 +67,8 @@ has its signatures in place and no body yet, unless it says otherwise.
           streams
     - [x] Bit-identical results on wasm-gc, js, native and wasm (x86-64)
     - [ ] Bit identity on AArch64 (not checked yet)
-    - [x] Speed against pocketfft, measured on native (from 0.66 to 3.2
-          times pocketfft's time; see the module's DESIGN.md)
+    - [x] [Speed measurements](fft/DESIGN.md#speed) for real FFTs in both
+          directions, STFT and overlap-save on all four backends
 
 - [ ] [`gaato/wavelet`](wavelet/DESIGN.md)
     - [ ] Generated filters: Daubechies, symlets, coiflets, biorthogonal,

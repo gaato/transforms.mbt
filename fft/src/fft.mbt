@@ -40,7 +40,7 @@ pub(all) suberror FftError {
 
 ///|
 /// A reusable transform of n complex values, of any length n ≥ 1: mixed
-/// radix (4, 2, 3, 5, 7, generic odd), with Bluestein's algorithm for
+/// radix (8, 4, 2, 3, 5, 7, generic odd), with Bluestein's algorithm for
 /// lengths with a large prime factor. A plan owns its scratch space, so one
 /// plan serves one caller at a time.
 struct ComplexPlan {
@@ -148,13 +148,7 @@ fn ComplexPlan::run(
     a[2 * k] = buf[i]
     a[2 * k + 1] = buf[i + 1]
   }
-  let out = match self.bluestein {
-    Some(bluestein) => {
-      bluestein.run(a, sign)
-      a
-    }
-    None => @kernel.stockham(a, self.b, n, self.passes, self.roots, sign)
-  }
+  let out = self.transform(sign)
   let f = norm.factor(n, sign)
   for k in 0..<n {
     let i = 2 * (offset + k * stride)
@@ -169,6 +163,24 @@ fn ComplexPlan::run(
 }
 
 ///|
+/// Transform the values already in a, without scaling. The result is valid
+/// until the next use of this plan. Real plans can pack directly into a and
+/// read either final Stockham buffer without a pair of extra copies.
+fn ComplexPlan::transform(
+  self : ComplexPlan,
+  sign : Int32,
+) -> FixedArray[Double] {
+  match self.bluestein {
+    Some(bluestein) => {
+      bluestein.run(self.a, sign)
+      self.a
+    }
+    None =>
+      @kernel.stockham(self.a, self.b, self.n, self.passes, self.roots, sign)
+  }
+}
+
+///|
 /// A reusable transform of n real values to its n/2 + 1 nonnegative
 /// frequencies, NumPy's `rfft` layout. Even n runs a complex transform of
 /// n/2 with a post-twiddle; odd n runs a complex transform of n.
@@ -176,9 +188,8 @@ struct RealPlan {
   n : Int32
   /// A complex plan of n/2 for even n, of n for odd n.
   inner : ComplexPlan
-  /// exp(-2πik/n), k = 0 ..= n/2, for even n.
+  /// exp(-2πik/n) for 0 < k < n/4. The first pair is at offset 2.
   twiddles : FixedArray[Double]
-  work : FixedArray[Double]
 }
 
 ///|
@@ -187,25 +198,16 @@ pub fn RealPlan::new(n : Int32) -> RealPlan raise FftError {
   guard n >= 1 else { raise InvalidLength(n) }
   if n % 2 == 0 {
     let h = n / 2
-    let twiddles = FixedArray::make(2 * (h + 1), 0.0)
-    for k in 0..<=h {
+    let stop = (h + 1) / 2
+    let twiddles = FixedArray::make(2 * stop, 0.0)
+    for k in 1..<stop {
       let (c, s) = @kernel.cospi_sinpi(-2L * k.to_int64(), n.to_int64())
       twiddles[2 * k] = c
       twiddles[2 * k + 1] = s
     }
-    {
-      n,
-      inner: ComplexPlan::new(h),
-      twiddles,
-      work: FixedArray::make(2 * h, 0.0),
-    }
+    { n, inner: ComplexPlan::new(h), twiddles, }
   } else {
-    {
-      n,
-      inner: ComplexPlan::new(n),
-      twiddles: [],
-      work: FixedArray::make(2 * n, 0.0),
-    }
+    { n, inner: ComplexPlan::new(n), twiddles: [], }
   }
 }
 
@@ -232,43 +234,55 @@ pub fn RealPlan::forward(
   guard output.length() >= 2 * (h + 1) else {
     raise BufferTooShort(needed=2 * (h + 1), got=output.length())
   }
-  let w = self.work
+  let w = self.inner.a
+  let f = norm.factor(n, -1)
   if n % 2 == 1 {
     for j in 0..<n {
       w[2 * j] = input[j]
       w[2 * j + 1] = 0.0
     }
-    self.inner.forward(w, norm~)
+    let out = self.inner.transform(-1)
     for i in 0..<(2 * (h + 1)) {
-      output[i] = w[i]
+      output[i] = out[i] * f
     }
     return
   }
   // z_j = x_2j + i·x_(2j+1); Z = DFT_h(z); X_k = E_k + W^k O_k with
   // E_k = (Z_k + conj Z_(h-k))/2 and O_k = (Z_k - conj Z_(h-k))/(2i).
-  for j in 0..<h {
-    w[2 * j] = input[2 * j]
-    w[2 * j + 1] = input[2 * j + 1]
-  }
-  self.inner.forward(w)
-  let f = norm.factor(n, -1)
-  for k in 0..<=h {
-    let a = if k == h { 0 } else { k }
-    let b = if k == 0 { 0 } else { h - k }
-    let zr = w[2 * a]
-    let zi = w[2 * a + 1]
-    let cr = w[2 * b]
-    let ci = -w[2 * b + 1]
+  w.mut_view().blit_from_array(input[:n])
+  let w = self.inner.transform(-1)
+  output[0] = (w[0] + w[1]) * f
+  output[1] = 0.0
+  output[n] = (w[0] - w[1]) * f
+  output[n + 1] = 0.0
+  // At h-k, E becomes conj(E) and W·O becomes -conj(W·O).
+  // Both complex pairs fit in the first n values: 2 <= a < b <= n-2.
+  // The plan made one twiddle pair per k up to this same exclusive bound.
+  let tw = self.twiddles
+  for k in 1..<((h + 1) / 2) {
+    let a = 2 * k
+    let b = n - a
+    let zr = w.unsafe_get(a)
+    let zi = w.unsafe_get(a + 1)
+    let cr = w.unsafe_get(b)
+    let ci = -w.unsafe_get(b + 1)
     let er = (zr + cr) * 0.5
     let ei = (zi + ci) * 0.5
     let or_ = (zi - ci) * 0.5
     let oi = (cr - zr) * 0.5
-    let tr = self.twiddles[2 * k]
-    let ti = self.twiddles[2 * k + 1]
-    let xr = er + (or_ * tr - oi * ti)
-    let xi = ei + (or_ * ti + oi * tr)
-    output[2 * k] = xr * f
-    output[2 * k + 1] = xi * f
+    let tr = tw.unsafe_get(a)
+    let ti = tw.unsafe_get(a + 1)
+    let pr = or_ * tr - oi * ti
+    let pi = or_ * ti + oi * tr
+    output.unsafe_set(a, (er + pr) * f)
+    output.unsafe_set(a + 1, (ei + pi) * f)
+    output.unsafe_set(b, (er - pr) * f)
+    output.unsafe_set(b + 1, (pi - ei) * f)
+  }
+  if h % 2 == 0 {
+    // k = h/2 is its own partner, with W = -i.
+    output[h] = w[h] * f
+    output[h + 1] = -w[h + 1] * f
   }
 }
 
@@ -290,7 +304,7 @@ pub fn RealPlan::inverse(
   guard output.length() >= n else {
     raise BufferTooShort(needed=n, got=output.length())
   }
-  let w = self.work
+  let w = self.inner.a
   let f = norm.factor(n, 1)
   if n % 2 == 1 {
     w[0] = input[0]
@@ -301,7 +315,7 @@ pub fn RealPlan::inverse(
       w[2 * (n - k)] = input[2 * k]
       w[2 * (n - k) + 1] = -input[2 * k + 1]
     }
-    self.inner.inverse(w, norm=Forward)
+    let w = self.inner.transform(1)
     for j in 0..<n {
       output[j] = w[2 * j] * f
     }
@@ -309,26 +323,38 @@ pub fn RealPlan::inverse(
   }
   // Z_k = (X_k + conj X_(h-k)) + i (X_k - conj X_(h-k)) W^-k, then
   // the unscaled inverse of size h gives n·x interleaved.
-  for k in 0..<h {
-    let xr = input[2 * k]
-    let xi = if k == 0 { 0.0 } else { input[2 * k + 1] }
-    let yr = input[2 * (h - k)]
-    let yi = if k == 0 { 0.0 } else { -input[2 * (h - k) + 1] }
+  w[0] = input[0] + input[n]
+  w[1] = input[0] - input[n]
+  // The same paired indices and twiddle bounds as in forward apply here.
+  let tw = self.twiddles
+  for k in 1..<((h + 1) / 2) {
+    let a = 2 * k
+    let b = n - a
+    let xr = input[a]
+    let xi = input[a + 1]
+    let yr = input[b]
+    let yi = -input[b + 1]
     let sr = xr + yr
     let si = xi + yi
     let dr = xr - yr
     let di = xi - yi
-    let tr = self.twiddles[2 * k]
-    let ti = -self.twiddles[2 * k + 1]
+    let tr = tw.unsafe_get(a)
+    let ti = -tw.unsafe_get(a + 1)
     let pr = dr * tr - di * ti
     let pi = dr * ti + di * tr
-    w[2 * k] = sr - pi
-    w[2 * k + 1] = si + pr
+    w.unsafe_set(a, sr - pi)
+    w.unsafe_set(a + 1, si + pr)
+    w.unsafe_set(b, sr + pi)
+    w.unsafe_set(b + 1, pr - si)
   }
-  self.inner.inverse(w, norm=Forward)
-  for j in 0..<h {
-    output[2 * j] = w[2 * j] * f
-    output[2 * j + 1] = w[2 * j + 1] * f
+  if h % 2 == 0 {
+    w[h] = 2.0 * input[h]
+    w[h + 1] = -2.0 * input[h + 1]
+  }
+  let w = self.inner.transform(1)
+  // The h complex values occupy n doubles, and output has room for n.
+  for i in 0..<n {
+    output.unsafe_set(i, w.unsafe_get(i) * f)
   }
 }
 

@@ -77,6 +77,70 @@ test "the plans agree with the entry points and with each other's layouts" {
 }
 
 ///|
+test "radix 8 rotates a large complex impulse without overflowing the sum" {
+  // The diagonal rotation has magnitude √2·x, which fits although 2·x does not.
+  let x = 1.0e308
+  let impulse = FixedArray::make(16, 0.0)
+  impulse[2] = x
+  impulse[3] = x
+  let fwd = @fft.fft(impulse[:])
+  let inv = @fft.ifft(impulse[:], norm=Forward)
+  let root = 2.0.sqrt()
+  assert_true((fwd[2] / x - root).abs() < 1.0e-15)
+  assert_true((fwd[7] / x + root).abs() < 1.0e-15)
+  assert_true((inv[3] / x - root).abs() < 1.0e-15)
+  assert_true((inv[6] / x + root).abs() < 1.0e-15)
+}
+
+///|
+test "real plans reuse scratch with overlapping input and output, all norms" {
+  // Cover both final Stockham buffers, odd half lengths, the middle bin
+  // and Bluestein for both the full and the half transform.
+  let norms : Array[@fft.Norm] = [Backward, Ortho, Forward]
+  for n in [1, 2, 3, 4, 6, 8, 10, 16, 30, 64, 101, 202, 3840, 4096] {
+    let plan = @fft.RealPlan::new(n)
+    let width = 2 * (n / 2 + 1)
+    let buf = FixedArray::make(width + 1, 0.0)
+    for pass, norm in norms {
+      for j in 0..<n {
+        buf[j + 1] = value(j + pass)
+      }
+      buf[width] = 123.0
+      let complex = FixedArray::makei(2 * n, i => {
+        if i % 2 == 0 {
+          buf[1 + i / 2]
+        } else {
+          0.0
+        }
+      })
+      let full = @fft.fft(complex[:], norm~)
+      plan.forward(buf[1:n + 1], buf, norm~)
+      for i in 0..<width {
+        assert_true(
+          (buf[i] - full[i]).abs() < 1.0e-11,
+          msg="forward n=\{n} i=\{i}",
+        )
+      }
+      assert_eq(buf[width], 123.0)
+      // Neither of these imaginary parts carries information.
+      buf[1] = 123.0
+      if n % 2 == 0 {
+        buf[n + 1] = -456.0
+      }
+      let tail = buf[n]
+      plan.inverse(buf[:width], buf, norm~)
+      for i in 0..<n {
+        assert_true(
+          (buf[i] - value(i + pass)).abs() < 1.0e-13,
+          msg="inverse n=\{n} i=\{i}",
+        )
+      }
+      assert_eq(buf[n], tail)
+    }
+  }
+}
+
+///|
 test "strided and N-D transforms equal transforms of the gathered lines" {
   let shape = [3, 4, 5]
   let total = 60
@@ -148,7 +212,24 @@ test "every backend computes the same bits" {
     h = bits_hash(h, @fft.ifft(x[:], norm=Ortho))
     h = bits_hash(h, @fft.rfft(x[0:n]))
   }
-  inspect(h, content="15106929417235070748")
+  inspect(h, content="11319976739169019453")
+}
+
+///|
+test "real plans compute the same bits on every backend in both directions" {
+  let mut h = 14695981039346656037UL
+  for
+    n in [1, 2, 4, 6, 16, 202, 1000, 1009, 1024, 2048, 3840, 4096, 48000, 65536] {
+    let plan = @fft.RealPlan::new(n)
+    let time = FixedArray::makei(n, value)
+    let freq = FixedArray::makei(2 * (n / 2 + 1), value)
+    let spectrum = FixedArray::make(freq.length(), 0.0)
+    plan.forward(time[:], spectrum)
+    h = bits_hash(h, spectrum)
+    plan.inverse(freq[:], time, norm=Ortho)
+    h = bits_hash(h, time)
+  }
+  inspect(h, content="11228866550320548710")
 }
 
 ///|

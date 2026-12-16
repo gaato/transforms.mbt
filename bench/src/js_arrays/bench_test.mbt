@@ -25,7 +25,9 @@ test "the copied kernel matches gaato/fft on both array types" {
     for i in 0..<(2 * n) {
       let d1 = (fixed[i] - reference[i]).abs()
       let d2 = (typed.read(i) - fixed[i]).abs()
-      worst = @math.maximum(worst, @math.maximum(d1, d2 * 1.0e6))
+      // Double::max ignores a single NaN, which must fail this comparison.
+      assert_false(d1.is_nan() || d2.is_nan(), msg="n=\{n}, i=\{i}")
+      worst = worst.max(d1.max(d2 * 1.0e6))
     }
     // Same algorithm, different twiddle source: agreement to rounding; the
     // two array types give identical bits.

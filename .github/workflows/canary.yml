@@ -2,7 +2,7 @@ name: Canary
 
 on:
   schedule:
-    # 07:57 JST, after gaato/moonbit-docker rebuilds the latest and nightly images.
+    # 07:57 JST, after gaato/moonbit-docker rebuilds the toolchain images.
     - cron: "57 22 * * *"
   workflow_dispatch:
 
